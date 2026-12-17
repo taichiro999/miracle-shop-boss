@@ -1,0 +1,2126 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="小さな社長" />
+  <meta name="theme-color" content="#FFD166" />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="apple-touch-icon" href="icon-512.png" />
+  <link rel="icon" type="image/png" href="icon-192.png" />
+  <title>小さな社長のピンチ脱出！〜ラーメン・パン・珈琲〜</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    body {
+      margin: 0;
+      padding: 0;
+      font-family: "Hiragino Maru Gothic ProN", "Rounded Mplus 1c", "BIZ UDGothic", "Yu Gothic", "Meiryo", sans-serif;
+      background: linear-gradient(180deg, #FFF8E7 0%, #FFE8C2 100%);
+      color: #2D1E17;
+      min-height: 100dvh;
+      overflow-x: hidden;
+      touch-action: manipulation;
+      transition: background 0.35s ease;
+    }
+
+    body.theme-ramen {
+      background: linear-gradient(180deg, #FFF5EB 0%, #FFD6C2 100%);
+    }
+    body.theme-bakery {
+      background: linear-gradient(180deg, #FFF9E6 0%, #FFE3B3 100%);
+    }
+    body.theme-cafe {
+      background: linear-gradient(180deg, #F5EFE6 0%, #DFD3C3 100%);
+    }
+
+    .pop-card {
+      background: #FFFFFF;
+      border: 3px solid #2D1E17;
+      border-radius: 20px;
+      box-shadow: 0 6px 0 #2D1E17;
+    }
+
+    .pop-card-sm {
+      background: #FFFFFF;
+      border: 2.5px solid #2D1E17;
+      border-radius: 16px;
+      box-shadow: 0 4px 0 #2D1E17;
+    }
+
+    .pop-btn {
+      border: 3px solid #2D1E17;
+      border-radius: 18px;
+      box-shadow: 0 5px 0 #2D1E17;
+      transition: transform 0.08s ease, box-shadow 0.08s ease, background-color 0.15s ease;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 800;
+    }
+
+    .pop-btn:active {
+      transform: translateY(4px);
+      box-shadow: 0 1px 0 #2D1E17;
+    }
+
+    .shop-card-btn {
+      background: #FFFFFF;
+      border: 3px solid #2D1E17;
+      border-radius: 20px;
+      box-shadow: 0 5px 0 #2D1E17;
+      transition: transform 0.1s ease, box-shadow 0.1s ease;
+      cursor: pointer;
+      text-align: center;
+      padding: 14px 10px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .shop-card-btn:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 7px 0 #2D1E17;
+    }
+
+    .shop-card-btn:active {
+      transform: translateY(4px);
+      box-shadow: 0 1px 0 #2D1E17;
+    }
+
+    .choice-btn {
+      width: 100%;
+      text-align: left;
+      background: #FFFFFF;
+      border: 3px solid #2D1E17;
+      border-radius: 18px;
+      box-shadow: 0 5px 0 #2D1E17;
+      padding: 14px 16px;
+      transition: transform 0.08s ease, box-shadow 0.08s ease, background-color 0.15s ease;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .choice-btn:hover {
+      background: #FFFDF5;
+    }
+
+    .choice-btn:active {
+      transform: translateY(4px);
+      box-shadow: 0 1px 0 #2D1E17;
+      background: #FFF3D1;
+    }
+
+    .news-banner {
+      background: #FF4D4D;
+      color: #FFFFFF;
+      border: 2.5px solid #2D1E17;
+      border-radius: 999px;
+      box-shadow: 0 3px 0 #2D1E17;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 14px;
+      font-weight: 900;
+      letter-spacing: 0.04em;
+    }
+
+    @keyframes floatSlow {
+      0%, 100% { transform: translateY(0px); }
+      50% { transform: translateY(-5px); }
+    }
+    .animate-float {
+      animation: floatSlow 2.6s ease-in-out infinite;
+    }
+
+    @keyframes popIn {
+      0% { opacity: 0; transform: scale(0.93) translateY(10px); }
+      100% { opacity: 1; transform: scale(1) translateY(0); }
+    }
+    .animate-pop {
+      animation: popIn 0.28s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    @keyframes shake {
+      0%, 100% { transform: translateX(0); }
+      20% { transform: translateX(-7px) rotate(-1deg); }
+      40% { transform: translateX(7px) rotate(1deg); }
+      60% { transform: translateX(-5px); }
+      80% { transform: translateX(5px); }
+    }
+    .animate-shake {
+      animation: shake 0.42s ease-in-out;
+    }
+
+    @keyframes bounceHappy {
+      0%, 100% { transform: translateY(0) scale(1); }
+      35% { transform: translateY(-12px) scale(1.05); }
+      65% { transform: translateY(-4px) scale(1.02); }
+    }
+    .animate-happy {
+      animation: bounceHappy 0.55s ease-out;
+    }
+
+    @keyframes confettiFall {
+      0% { transform: translateY(-20px) rotate(0deg); opacity: 1; }
+      100% { transform: translateY(140px) rotate(360deg); opacity: 0; }
+    }
+    .confetti-piece {
+      position: absolute;
+      width: 10px;
+      height: 10px;
+      border-radius: 2px;
+      pointer-events: none;
+      animation: confettiFall 1.1s ease-out forwards;
+    }
+
+    .meter-track {
+      background: #EFE4D2;
+      border: 2px solid #2D1E17;
+      border-radius: 999px;
+      height: 14px;
+      overflow: hidden;
+      position: relative;
+    }
+    .meter-fill {
+      height: 100%;
+      border-radius: 999px;
+      transition: width 0.6s cubic-bezier(0.34, 1.56, 0.64, 1), background-color 0.3s ease;
+    }
+
+    .speech-bubble {
+      position: relative;
+      background: #FFFDF7;
+      border: 2.5px solid #2D1E17;
+      border-radius: 16px;
+      padding: 10px 14px;
+    }
+    .speech-bubble::before {
+      content: "";
+      position: absolute;
+      left: -11px;
+      top: 18px;
+      border-width: 8px 11px 8px 0;
+      border-style: solid;
+      border-color: transparent #2D1E17 transparent transparent;
+    }
+    .speech-bubble::after {
+      content: "";
+      position: absolute;
+      left: -7px;
+      top: 20px;
+      border-width: 6px 9px 6px 0;
+      border-style: solid;
+      border-color: transparent #FFFDF7 transparent transparent;
+    }
+
+    .safe-shell {
+      padding-top: max(12px, env(safe-area-inset-top));
+      padding-bottom: max(20px, env(safe-area-inset-bottom));
+      padding-left: max(14px, env(safe-area-inset-left));
+      padding-right: max(14px, env(safe-area-inset-right));
+    }
+
+    .awning-default {
+      background: repeating-linear-gradient(90deg, #FF595E 0px, #FF595E 24px, #FFFDF7 24px, #FFFDF7 48px);
+      border-bottom: 3px solid #2D1E17;
+    }
+    .awning-ramen {
+      background: repeating-linear-gradient(90deg, #E63946 0px, #E63946 24px, #FFD166 24px, #FFD166 48px);
+      border-bottom: 3px solid #2D1E17;
+    }
+    .awning-bakery {
+      background: repeating-linear-gradient(90deg, #F77F00 0px, #F77F00 24px, #FFF8E7 24px, #FFF8E7 48px);
+      border-bottom: 3px solid #2D1E17;
+    }
+    .awning-cafe {
+      background: repeating-linear-gradient(90deg, #6F4E37 0px, #6F4E37 24px, #E6CCB2 24px, #E6CCB2 48px);
+      border-bottom: 3px solid #2D1E17;
+    }
+  </style>
+</head>
+<body>
+  <div id="app" class="safe-shell max-w-2xl mx-auto min-h-[100dvh] flex flex-col"></div>
+
+  <!-- しくじり図鑑モーダル -->
+  <div id="zukan-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/50 backdrop-blur-[2px]">
+    <div class="pop-card w-full max-w-lg max-h-[86dvh] flex flex-col overflow-hidden animate-pop bg-[#FFFDF7]">
+      <div class="flex items-center justify-between px-5 py-3.5 bg-[#FFD166] border-b-[3px] border-[#2D1E17]">
+        <div class="flex items-center gap-2">
+          <span class="text-2xl">📖</span>
+          <h2 class="text-lg sm:text-xl font-black tracking-tight">社長のしくじり図鑑</h2>
+        </div>
+        <button id="close-zukan-btn" class="pop-btn bg-white w-9 h-9 rounded-full text-base" aria-label="閉じる">✕</button>
+      </div>
+
+      <!-- 業種切り替えタブ -->
+      <div id="zukan-tabs" class="grid grid-cols-3 gap-1.5 p-2.5 bg-[#FFF4D2] border-b-2 border-[#2D1E17]"></div>
+
+      <div class="px-5 py-2 bg-[#FFFDF7] border-b border-[#E6DAC6] flex items-center justify-between text-xs sm:text-sm font-bold">
+        <span>あつめたしくじり：<span id="zukan-count" class="text-[#E63946] text-base font-black">0 / 10</span></span>
+        <span class="text-[#6B5446]">全業種合計：<span id="zukan-total" class="font-black">0 / 30</span></span>
+      </div>
+
+      <div id="zukan-list" class="p-4 overflow-y-auto space-y-2.5 flex-1"></div>
+
+      <div class="p-3 bg-[#FFF8E7] border-t-2 border-[#2D1E17] flex justify-end">
+        <button id="close-zukan-btn-bottom" class="pop-btn bg-[#4ECDC4] text-[#2D1E17] px-6 py-2 text-sm">とじる</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- あそびかた（ルール説明）モーダル -->
+  <div id="howto-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/50 backdrop-blur-[2px]">
+    <div class="pop-card w-full max-w-lg max-h-[86dvh] flex flex-col overflow-hidden animate-pop bg-[#FFFDF7]">
+      <div class="flex items-center justify-between px-5 py-3.5 bg-[#4ECDC4] border-b-[3px] border-[#2D1E17]">
+        <div class="flex items-center gap-2">
+          <span class="text-2xl">❓</span>
+          <h2 class="text-lg sm:text-xl font-black tracking-tight">あそびかた＆ルール</h2>
+        </div>
+        <button id="close-howto-btn" class="pop-btn bg-white w-9 h-9 rounded-full text-base" aria-label="閉じる">✕</button>
+      </div>
+
+      <div class="p-4 sm:p-5 overflow-y-auto space-y-3.5 flex-1 text-left">
+        <div class="pop-card-sm p-3.5 bg-[#FFF8E7]">
+          <div class="text-xs font-black text-[#B54708] mb-1">🎯 このゲームのゴール</div>
+          <p class="text-sm font-bold leading-relaxed">
+            キミはお店の社長！<span class="text-[#E63946] font-black">月ようび〜金ようびの5日間</span>、毎日とどくピンチを乗り切って、伝説の名社長をめざそう！
+          </p>
+        </div>
+
+        <div class="space-y-2">
+          <div class="text-xs font-black text-[#6B5446] px-1">📋 1日のながれ（かんたん3ステップ）</div>
+          <div class="pop-card-sm p-3 bg-white flex items-start gap-3">
+            <span class="w-7 h-7 rounded-full bg-[#FF595E] text-white border-2 border-[#2D1E17] flex items-center justify-center text-xs font-black shrink-0">1</span>
+            <div class="text-xs sm:text-sm font-bold leading-snug">
+              <span class="font-black">📢 号外ニュースを見る</span><br>
+              材料の値上がりや大行列など、お店に起きたピンチを確認しよう！
+            </div>
+          </div>
+          <div class="pop-card-sm p-3 bg-white flex items-start gap-3">
+            <span class="w-7 h-7 rounded-full bg-[#FFD166] text-[#2D1E17] border-2 border-[#2D1E17] flex items-center justify-center text-xs font-black shrink-0">2</span>
+            <div class="text-xs sm:text-sm font-bold leading-snug">
+              <span class="font-black">💡 「社長の作戦」と「ねらい」をえらぶ</span><br>
+              3択から作戦をえらんだあと、「なぜその作戦にしたか？」のねらいもえらぶよ！
+            </div>
+          </div>
+          <div class="pop-card-sm p-3 bg-white flex items-start gap-3">
+            <span class="w-7 h-7 rounded-full bg-[#52B788] text-white border-2 border-[#2D1E17] flex items-center justify-center text-xs font-black shrink-0">3</span>
+            <div class="text-xs sm:text-sm font-bold leading-snug">
+              <span class="font-black">👑 名社長ボーナス＆結果発表！</span><br>
+              作戦もねらいも大正解なら<span class="text-[#B54708] font-black">名社長ボーナス（+2,000円 & 人気+6）</span>がもらえる！
+            </div>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2.5">
+          <div class="pop-card-sm p-3 bg-[#FFF0F0]">
+            <div class="text-xs font-black text-[#D62828] mb-1">⚠️ ゲームオーバー</div>
+            <p class="text-xs font-bold leading-snug">
+              <span class="font-black">お金（💰）</span>か<span class="font-black">人気（⭐）</span>のどちらかが <span class="text-[#D62828] font-black">0</span> になると閉店！
+            </p>
+          </div>
+          <div class="pop-card-sm p-3 bg-[#FFE5EC]">
+            <div class="text-xs font-black text-[#C9184A] mb-1">📖 しくじり図鑑</div>
+            <p class="text-xs font-bold leading-snug">
+              わざと失敗しても図鑑にたまるよ！全30種類のコンプリートも楽しい！
+            </p>
+          </div>
+        </div>
+      </div>
+
+      <div class="p-3 bg-[#FFF8E7] border-t-2 border-[#2D1E17] flex justify-end">
+        <button id="close-howto-btn-bottom" class="pop-btn bg-[#FFD166] text-[#2D1E17] px-6 py-2 text-sm">わかった！</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // =========================================
+    // サウンドエンジン (Web Audio API)
+    // =========================================
+    const Sound = {
+      enabled: true,
+      ctx: null,
+      init() {
+        if (!this.ctx) {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (AudioCtx) this.ctx = new AudioCtx();
+        }
+        if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume();
+      },
+      playTone(freq, duration, type = 'triangle', volume = 0.14, delay = 0) {
+        if (!this.enabled) return;
+        this.init();
+        if (!this.ctx) return;
+        const now = this.ctx.currentTime + delay;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, now);
+        gain.gain.setValueAtTime(volume, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + duration);
+      },
+      tap() {
+        this.playTone(520, 0.08, 'sine', 0.14);
+        this.playTone(740, 0.07, 'sine', 0.1, 0.03);
+      },
+      news() {
+        this.playTone(440, 0.1, 'square', 0.08, 0);
+        this.playTone(554, 0.1, 'square', 0.08, 0.09);
+        this.playTone(659, 0.18, 'square', 0.09, 0.18);
+      },
+      success() {
+        [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => this.playTone(f, 0.22, 'triangle', 0.16, i * 0.08));
+      },
+      bonus() {
+        [659.25, 880, 1046.5, 1318.5].forEach((f, i) => this.playTone(f, 0.25, 'sine', 0.16, i * 0.07));
+      },
+      fail() {
+        this.playTone(320, 0.18, 'sawtooth', 0.09, 0);
+        this.playTone(250, 0.22, 'sawtooth', 0.09, 0.16);
+        this.playTone(185, 0.35, 'sawtooth', 0.1, 0.34);
+      },
+      clear() {
+        [523.25, 659.25, 783.99, 659.25, 1046.5].forEach((f, i) => this.playTone(f, 0.28, 'triangle', 0.16, i * 0.11));
+      }
+    };
+
+    // =========================================
+    // 3業種マスターデータ（ラーメン屋・パン屋・珈琲屋さん）
+    // =========================================
+    const SHOPS = {
+      ramen: {
+        id: 'ramen',
+        name: 'ミラクルらーめん',
+        shortName: 'ラーメン屋',
+        emoji: '🍜',
+        tagline: 'アツアツの一杯で勝負！',
+        themeClass: 'theme-ramen',
+        awningClass: 'awning-ramen',
+        accentBg: '#FFE3DC',
+        badgeBg: '#E63946',
+        rankSTitle: '伝説のラーメン大王！',
+        rankATitle: '行列のできる名店主',
+        rankBTitle: 'がんばりやさんの店主',
+        rankCTitle: 'かけだしラーメン店長',
+        shikujiri: {
+          r_watery: { id: 'r_watery', icon: '💧', title: 'うす味スープの悲劇', desc: 'ガス代をケチってスープを水でうすめると、常連さんが一瞬でガッカリしてしまう！' },
+          r_rent: { id: 'r_rent', icon: '🏠', title: '家賃は待ってくれない！', desc: 'お店を休んで売上がゼロでも、家賃などの固定費は毎日しっかり減っていくのだ！' },
+          r_red: { id: 'r_red', icon: '💸', title: '売るほど赤字のナゾ', desc: '材料費が上がったのに同じ値段で売り続けると、たくさん売れるほどお金が減ってしまう！' },
+          r_shrink: { id: 'r_shrink', icon: '🔍', title: 'こっそり麺へらしのワナ', desc: '値段は同じでも中身を減らすと、お客さんはすぐ気づいて信頼を失ってしまう！' },
+          r_soggy: { id: 'r_soggy', icon: '🔥', title: 'のびのび麺で大炎上', desc: 'スピード優先で作り置きすると、おいしさが台無しになってSNSで炎上してしまう！' },
+          r_scalp: { id: 'r_scalp', icon: '🤑', title: 'いきなり3倍ぼったくり！', desc: '行列を見て急に値段を3倍にすると、悪評が広がってファンが離れてしまう！' },
+          r_pricewar: { id: 'r_pricewar', icon: '🥊', title: '値下げ合戦のドロ沼', desc: '資金力のある大企業と安さ勝負をすると、小さなお店が先に体力切れになる！' },
+          r_noisy: { id: 'r_noisy', icon: '📢', title: 'となりで叫ぶだけの店主', desc: 'ライバルの前で叫んでもお客さんは来ない。自分のお店の強みを磨くのが一番！' },
+          r_noguard: { id: 'r_noguard', icon: '🙈', title: 'なんとかなるっしょ店主', desc: '世界のニュースを無視すると、いざという時に材料が切れて大ピンチになる！' },
+          r_panic: { id: 'r_panic', icon: '😱', title: 'あわてて高値づかみ！', desc: 'パニックになって5倍の値段で買い占めると、一瞬でお店の資金が吹っ飛ぶ！' }
+        },
+        days: [
+          {
+            day: 1, weekday: '月ようび', tag: 'ビジネス基本：値上げと固定費',
+            headline: 'ガス代・電気代がドカンと値上がり！スープの煮込みコストがピンチ！',
+            pochiLine: '社長〜！エネルギーが高くなって、スープを10時間煮込むガス代がすごいことになったワン！',
+            choices: [
+              {
+                id: 'A', badge: 'A', icon: '💧', title: 'スープを水でうすめてガス代を節約する', sub: 'ちょっとくらいならバレないかも…？',
+                reasons: [
+                  { text: '煮込む時間を減らせばガス代がうく！', isLogical: true },
+                  { text: 'うす味のほうが健康的だから！', isLogical: false },
+                  { text: 'お湯をわかすのが好きだから！', isLogical: false }
+                ],
+                outcome: 'fail', moneyDelta: -500, popDelta: -22, shikujiriId: 'r_watery',
+                resultTitle: '「味がうすい！」と大ブーイング',
+                pochiComment: '常連さんにすぐバレたワン！「いつものコクがない！」ってガッカリされちゃったワン…',
+                lesson: 'お店の一番のウリ（味）を落とすと、お客さんの信頼が一気に下がる！'
+              },
+              {
+                id: 'B', badge: 'B', icon: '🥚', title: '100円値上げして「味玉＆とろとろチャーシュー」をのせる', sub: '高くても大満足の「特製ラーメン」を推す！',
+                reasons: [
+                  { text: '高くても大満足なら喜んで買ってもらえる！', isLogical: true },
+                  { text: 'たまごが余っていたから使うだけ！', isLogical: false },
+                  { text: '値段が高いほうがカッコいいから！', isLogical: false }
+                ],
+                outcome: 'great', moneyDelta: 3500, popDelta: 14,
+                resultTitle: '特製ラーメンが大ヒット！',
+                pochiComment: '「100円高くても味玉とチャーシュー最高！」って大評判だワン！価値をプラスすれば値上げも納得してもらえるんだね！',
+                lesson: '値上げするときは「それ以上の価値（おいしさ・満足）」をプラスしよう！'
+              },
+              {
+                id: 'C', badge: 'C', icon: '🚪', title: 'ガス代が下がるまで1週間お店を休む', sub: 'お店を閉めればお金も減らないはず…？',
+                reasons: [
+                  { text: 'ガス代が下がるのをじっくり待つ！', isLogical: true },
+                  { text: '休めばお金は1円も減らないはず！', isLogical: false },
+                  { text: '社長もたまにはゲームしたい！', isLogical: false }
+                ],
+                outcome: 'fail', moneyDelta: -3500, popDelta: -10, shikujiriId: 'r_rent',
+                resultTitle: '休んだのに大赤字！？',
+                pochiComment: '社長〜！お店を休んでも「家賃」は毎日かかるんだワン！売上ゼロでお金だけ減っちゃった…',
+                lesson: '休んでもかかるお金を「固定費（こていひ）」というよ！'
+              }
+            ]
+          },
+          {
+            day: 2, weekday: '火ようび', tag: '世界経済：円安と輸入小麦',
+            headline: 'ニュース速報！「円安」で外国の小麦粉が1.5倍に値上がり！',
+            pochiLine: '大変だワン！日本円の力が弱くなる「円安」で、外国から買っている麺の小麦粉がすごく高くなったワン！',
+            choices: [
+              {
+                id: 'A', badge: 'A', icon: '🍜', title: '値段そのまま！赤字でも外国産小麦を続ける', sub: 'お客さんのためにガマンして売る！',
+                reasons: [
+                  { text: '今は赤字でも常連さんを守りたい！', isLogical: true },
+                  { text: 'たくさん売れば赤字も黒字になる！', isLogical: false },
+                  { text: '外国の小麦しかゆでられないから！', isLogical: false }
+                ],
+                outcome: 'fail', moneyDelta: -4000, popDelta: 6, shikujiriId: 'r_red',
+                resultTitle: '売れるほどお金が減る！？',
+                pochiComment: 'お客さんは喜んでくれたけど、1杯売るたびに赤字でお財布がピンチだワン！お店がつぶれたら元も子もないワン…',
+                lesson: '材料費が売値を超えると、売れるほど赤字になるぞ！'
+              },
+              {
+                id: 'B', badge: 'B', icon: '🌾', title: '地元の「国産もちもち米粉ブレンド麺」を限定発売！', sub: '円安に強い国産材料でピンチをチャンスに！',
+                reasons: [
+                  { text: '国産なら円安の影響を受けにくい！', isLogical: true },
+                  { text: 'お米のほうが白くてきれいだから！', isLogical: false },
+                  { text: '小麦はもう一生使いたくない！', isLogical: false }
+                ],
+                outcome: 'great', moneyDelta: 4000, popDelta: 15,
+                resultTitle: 'もちもち限定麺が大バズり！',
+                pochiComment: 'さすが社長！日本の米粉なら円安でも値段が安定してるし、「限定もちもち麺」にみんな飛びついたワン！',
+                lesson: '円安のときは輸入品が高くなる。国産の材料に切り替えるのも名作戦！'
+              },
+              {
+                id: 'C', badge: 'C', icon: '🤏', title: '値段そのまま、麺の量をこっそり半分にする', sub: 'スープを多くすればバレないはず！',
+                reasons: [
+                  { text: 'バレなければ材料費が節約できる！', isLogical: true },
+                  { text: '少ないほうが早く食べ終わるから！', isLogical: false },
+                  { text: 'どんぶりを軽くしたいから！', isLogical: false }
+                ],
+                outcome: 'fail', moneyDelta: -1000, popDelta: -22, shikujiriId: 'r_shrink',
+                resultTitle: '「麺すくなっ！」と総ツッコミ',
+                pochiComment: '「これスープだけじゃん！」ってお客さんにすぐバレたワン！信頼がガタ落ちだワン…',
+                lesson: 'こっそり量を減らすのはお客さんのガッカリが一番大きい！'
+              }
+            ]
+          },
+          {
+            day: 3, weekday: '水ようび', tag: '信頼と品質：テレビ取材で大行列',
+            headline: '人気グルメ番組で紹介！お店の前に100人の大行列！',
+            pochiLine: 'うわぁ〜！テレビを見て100人も並んじゃったワン！でもカウンターは10席しかないワン！',
+            choices: [
+              {
+                id: 'A', badge: 'A', icon: '⚡', title: '超スピード優先！麺を大量にゆで置きして出す', sub: 'のびてもいいから100人全員に売り切る！',
+                reasons: [
+                  { text: '今日だけで大もうけするチャンス！', isLogical: true },
+                  { text: 'のびた麺のほうがやわらかくて好き！', isLogical: false },
+                  { text: '行列を1分で消したいから！', isLogical: false }
+                ],
+                outcome: 'fail', moneyDelta: 1500, popDelta: -30, shikujiriId: 'r_soggy',
+                resultTitle: '「麺がのびてる！」とSNS大炎上！',
+                pochiComment: 'お金はちょっと増えたけど、「テレビとちがう！まずい！」ってSNSに書かれて人気が大暴落だワン！',
+                lesson: '目先のお金のために品質を落とすと、大切な信頼が一瞬で消える！'
+              },
+              {
+                id: 'B', badge: 'B', icon: '🎫', title: '「1日100杯限定」の整理券で、ゆでたてを守る', sub: 'おいしく作れるペースを崩さず提供する！',
+                reasons: [
+                  { text: 'おいしさを守ればまた来てくれる！', isLogical: true },
+                  { text: '整理券を作るのが楽しそうだから！', isLogical: false },
+                  { text: '早く売り切って帰りたいから！', isLogical: false }
+                ],
+                outcome: 'great', moneyDelta: 3500, popDelta: 18,
+                resultTitle: '「本物の絶品ラーメン！」と大人気！',
+                pochiComment: 'ゆでたての味にみんな感動！「次はぜったい食べるぞ！」って限定感もアップして人気爆発だワン！',
+                lesson: '品質と信頼を守ることが、長く愛されるお店の一番の近道！'
+              },
+              {
+                id: 'C', badge: 'C', icon: '💰', title: '行列の人だけに、値段をいきなり3倍にする', sub: 'みんな食べたいんだから高くても買うでしょ！',
+                reasons: [
+                  { text: 'ほしい人が多いなら高く売れるはず！', isLogical: true },
+                  { text: '3という数字がラッキーナンバー！', isLogical: false },
+                  { text: 'レジの計算をむずかしくしたい！', isLogical: false }
+                ],
+                outcome: 'fail', moneyDelta: 1000, popDelta: -28, shikujiriId: 'r_scalp',
+                resultTitle: '「ぼったくり！」と大ブーイング',
+                pochiComment: '急に3倍はやりすぎだワン！「足元を見られた！」ってみんな怒って帰っちゃったワン…',
+                lesson: '理由のない急な値上げは、お客さんの信頼を一気に失うよ！'
+              }
+            ]
+          },
+          {
+            day: 4, weekday: '木ようび', tag: '競争戦略：大企業との戦い方',
+            headline: 'すぐとなりに巨大チェーン『激安らーめん王』が1杯300円で出現！',
+            pochiLine: 'ピンチだワン！全国1,000店舗の大企業が1杯300円で攻めてきたワン！お客さんが吸い込まれていく〜！',
+            choices: [
+              {
+                id: 'A', badge: 'A', icon: '🏷️', title: '負けるな！ウチも1杯250円に値下げする！', sub: '安さでぜったい勝ってみせる！',
+                reasons: [
+                  { text: '一番安ければお客さんは戻ってくる！', isLogical: true },
+                  { text: '250円ならコインで払いやすい！', isLogical: false },
+                  { text: 'お金は減っても気にしない！', isLogical: false }
+                ],
+                outcome: 'fail', moneyDelta: -4500, popDelta: 4, shikujiriId: 'r_pricewar',
+                resultTitle: '値下げ合戦で資金がピンチ！',
+                pochiComment: '大企業は大量に材料を買うから安くできるんだワン！小さなお店が安さで勝負すると先に体力切れになるワン…',
+                lesson: '大企業と同じ「安さ勝負」は不利！別の強みで戦うのがコツだ！'
+              },
+              {
+                id: 'B', badge: 'B', icon: '✨', title: '麺のかたさ・濃さ・具を選べる「特製カスタム」で勝負！', sub: '大企業にない「自分だけの一杯」体験を売る！',
+                reasons: [
+                  { text: '安さじゃなく「特別なおいしさ」で勝負！', isLogical: true },
+                  { text: 'トッピングを並べるのが好きだから！', isLogical: false },
+                  { text: 'メニュー表を長くしたいから！', isLogical: false }
+                ],
+                outcome: 'great', moneyDelta: 4500, popDelta: 16,
+                resultTitle: '「やっぱりここが一番！」ファン急増！',
+                pochiComment: '大正解だワン！自分好みにカスタムできるアツアツの一杯が大ウケ！「300円とは別格！」ってリピーターが増えたよ！',
+                lesson: 'ライバルと違う強みを作ることを「差別化（さべつか）」というよ！'
+              },
+              {
+                id: 'C', badge: 'C', icon: '📣', title: 'ライバル店の前で「ウチのほうがウマい」と叫ぶ', sub: '気合と声の大きさで勝負だ！',
+                reasons: [
+                  { text: '直接アピールすれば気づいてくれる！', isLogical: true },
+                  { text: 'のどを鍛えるトレーニングになる！', isLogical: false },
+                  { text: 'となりの店長と友だちになりたい！', isLogical: false }
+                ],
+                outcome: 'fail', moneyDelta: -1000, popDelta: -22, shikujiriId: 'r_noisy',
+                resultTitle: '「ちょっとこわいお店…」と逆効果！',
+                pochiComment: '社長、となりのお店の前で叫ぶのはダメだワン！通りすがりの人もドン引きしちゃったワン…',
+                lesson: 'ライバルを攻撃するより、自分のお店の魅力を磨くほうがずっと強い！'
+              }
+            ]
+          },
+          {
+            day: 5, weekday: '金ようび（最終日）', tag: '地政学：世界の海とサプライチェーン',
+            headline: '世界の海で大トラブル！船が止まり外国産の海苔・メンマがストップ寸前！',
+            pochiLine: '最終日に最大のピンチだワン！遠い国の海で船が足止めされて、来週トッピングが届かないかもしれないワン！',
+            choices: [
+              {
+                id: 'A', badge: 'A', icon: '🥬', title: '近くの農家から「シャキシャキ地元ねぎ＆野菜」を仕入れる', sub: '輸入にたよらない新しい名物トッピング！',
+                reasons: [
+                  { text: '遠くの船にたよらず近くから調達する！', isLogical: true },
+                  { text: 'みどり色がきれいだから！', isLogical: false },
+                  { text: 'メンマにちょっとあきていたから！', isLogical: false }
+                ],
+                outcome: 'great', moneyDelta: 5000, popDelta: 18,
+                resultTitle: '「シャキシャキ最高！」大逆転ヒット！',
+                pochiComment: 'ブラボー社長！世界のニュースを先読みして、地元の農家さんと組んだのが大成功だワン！お店は大繁盛だ〜！',
+                lesson: '世界の出来事は身近なお店にも届く。仕入れ先を分ける「リスク分散」が大事！'
+              },
+              {
+                id: 'B', badge: 'B', icon: '😪', title: '「なんとかなるっしょ！」と何もしないで待つ', sub: '遠い海の話だし、きっとすぐ解決するはず…',
+                reasons: [
+                  { text: 'そのうち船が動いて届くはず！', isLogical: true },
+                  { text: '考えるのがめんどくさくなった！', isLogical: false },
+                  { text: 'トッピングなしでも誰も気づかない！', isLogical: false }
+                ],
+                outcome: 'fail', moneyDelta: -2500, popDelta: -18, shikujiriId: 'r_noguard',
+                resultTitle: '本当に材料切れ！さびしいラーメンに…',
+                pochiComment: 'ほら〜！本当に船が来なくて「トッピング売り切れ」になっちゃったワン！ニュースを見たら早めの準備が大事だワン！',
+                lesson: '世界のニュースを「自分ごと」として早めに動ける社長が強い！'
+              },
+              {
+                id: 'C', badge: 'C', icon: '📦', title: 'あやしい業者から5倍の値段で買い占める', sub: 'いくら高くても海苔だけは切らせない！',
+                reasons: [
+                  { text: '海苔がないとお客さんが怒るから！', isLogical: true },
+                  { text: '高い海苔のほうがレア感がある！', isLogical: false },
+                  { text: '倉庫を海苔でいっぱいにしたい！', isLogical: false }
+                ],
+                outcome: 'fail', moneyDelta: -6000, popDelta: -5, shikujiriId: 'r_panic',
+                resultTitle: 'お財布が大爆発！高値づかみのワナ',
+                pochiComment: 'ぎゃー！5倍の値段で買ったせいで、お金が一気に吹っ飛んだワン！ピンチの時こそ冷静に考えようワン…',
+                lesson: 'パニック買い（高値づかみ）は一番キケン！代わりのアイデアを探そう！'
+              }
+            ]
+          }
+        ]
+      },
+
+      bakery: {
+        id: 'bakery',
+        name: 'ミラクルベーカリー',
+        shortName: 'パン屋',
+        emoji: '🥐',
+        tagline: '焼きたての香りで笑顔に！',
+        themeClass: 'theme-bakery',
+        awningClass: 'awning-bakery',
+        accentBg: '#FFF0D4',
+        badgeBg: '#F77F00',
+        rankSTitle: '伝説のパン職人王！',
+        rankATitle: '街の人気カリスマパン社長',
+        rankBTitle: 'がんばりやさんのパン店長',
+        rankCTitle: 'かけだしベーカリー店長',
+        shikujiri: {
+          b_mini: { id: 'b_mini', icon: '🔍', title: 'ミニサイズ化のワナ', desc: '値段は同じなのにパンを小さくすると、お客さんはすぐ気づいてガッカリしてしまう！' },
+          b_rent: { id: 'b_rent', icon: '🏠', title: '休んでも家賃はかかる！', desc: 'お店を休んで売上がゼロでも、家賃やオーブンの維持費（固定費）は減っていく！' },
+          b_waste: { id: 'b_waste', icon: '🗑️', title: 'もったいない大赤字', desc: '売れ残りをぜんぶ捨てると、材料費が丸ごと赤字になりフードロスにもなってしまう！' },
+          b_hard: { id: 'b_hard', icon: '🪨', title: 'カッチカチパン事件', desc: '昨日のパンを「焼きたて！」とうそをついて売ると、信頼が一瞬でくずれてしまう！' },
+          b_raw: { id: 'b_raw', icon: '🔥', title: '半生パンで大炎上', desc: '急いで焼き時間を短くすると、まずいパンを出してしまいSNSで大炎上する！' },
+          b_scalp: { id: 'b_scalp', icon: '🤑', title: 'ぼったくりメロンパン', desc: '行列を見て急に3倍の値段にすると、ファンが一気に離れてしまう！' },
+          b_pricewar: { id: 'b_pricewar', icon: '🥊', title: '安売り合戦のドロ沼', desc: '大型スーパーの工場パンと安さで戦うと、手作りのパン屋は体力切れになる！' },
+          b_noisy: { id: 'b_noisy', icon: '📢', title: 'となりで叫ぶパン社長', desc: 'ライバルの悪口を叫んでもお客さんは来ない。焼きたての魅力を伝えよう！' },
+          b_noguard: { id: 'b_noguard', icon: '🙈', title: '小麦切れで閉店！？', desc: '世界のニュースを放置すると、本当に材料が届かずパンが焼けなくなってしまう！' },
+          b_panic: { id: 'b_panic', icon: '😱', title: 'パニック高値づかみ', desc: 'あわてて5倍の値段で小麦を買い占めると、一瞬でお店の資金が吹っ飛ぶ！' }
+        },
+        days: [
+          {
+            day: 1, weekday: '月ようび', tag: 'ビジネス基本：値上げと固定費',
+            headline: '猛暑で全国バター不足！クロワッサンの材料費が20%値上がり！',
+            pochiLine: '社長〜！暑さで牛さんのミルクが減って、バターがすごく高くなっちゃったワン！どうする！？',
+            choices: [
+              {
+                id: 'A', badge: 'A', icon: '🤏', title: '値段そのまま、こっそりパンを小さくする', sub: '少し小さくなってもバレないかも…？',
+                reasons: [
+                  { text: 'バレなければバター代がうくはず！', isLogical: true },
+                  { text: '小さいほうがかわいく見えるから！', isLogical: false },
+                  { text: '袋にたくさん入るから！', isLogical: false }
+                ],
+                outcome: 'fail', moneyDelta: -500, popDelta: -22, shikujiriId: 'b_mini',
+                resultTitle: '「小さくなった？」とすぐバレた！',
+                pochiComment: '常連さんはちゃんと見てるワン！「前より小さい…」ってガッカリされちゃったワン…',
+                lesson: 'こっそりサイズを小さくすると、お客さんの信頼を失いやすい！'
+              },
+              {
+                id: 'B', badge: 'B', icon: '🍯', title: '50円値上げして「特製メープル発酵バター」に豪華化！', sub: '値段は上がるけど、香りが最高のごほうびパンに！',
+                reasons: [
+                  { text: '高くても大満足なら喜んで買ってもらえる！', isLogical: true },
+                  { text: 'メープルが棚に余っていたから！', isLogical: false },
+                  { text: '高級店っぽい名前をつけたかった！', isLogical: false }
+                ],
+                outcome: 'great', moneyDelta: 3500, popDelta: 14,
+                resultTitle: 'プレミアムクロワッサンが大ヒット！',
+                pochiComment: '「50円高くても香りが最高！」って大評判だワン！価値を上げれば値上げも納得してもらえるんだね！',
+                lesson: '値上げするときは「それ以上の価値（おいしさ・満足）」をプラスしよう！'
+              },
+              {
+                id: 'C', badge: 'C', icon: '🚪', title: 'バターが安くなるまで1週間お店を休む', sub: '焼かなければお金も減らないはず…？',
+                reasons: [
+                  { text: 'バターが安くなるのをじっくり待つ！', isLogical: true },
+                  { text: '休めばお金は1円も減らないはず！', isLogical: false },
+                  { text: '社長もたまにはゲームしたい！', isLogical: false }
+                ],
+                outcome: 'fail', moneyDelta: -3500, popDelta: -10, shikujiriId: 'b_rent',
+                resultTitle: '休んだのに大赤字！？',
+                pochiComment: '社長〜！お店を休んでも「家賃」は毎日かかるんだワン！売上ゼロでお金だけ減っちゃった…',
+                lesson: '休んでもかかるお金を「固定費（こていひ）」というよ！'
+              }
+            ]
+          },
+          {
+            day: 2, weekday: '火ようび', tag: 'お店くふう：売れ残りとフードロス',
+            headline: '朝からどしゃぶりの大雨！パンが50個も売れ残りそうだ！',
+            pochiLine: 'うわーん！雨でお客さんがいつもの半分しか来ないワン！このままじゃパンが50個も余っちゃう！',
+            choices: [
+              {
+                id: 'A', badge: 'A', icon: '🗑️', title: 'しょうがない…売れ残りはぜんぶ捨てる', sub: '雨の日はあきらめるしかないよね…',
+                reasons: [
+                  { text: '雨の日だから仕方ないと割り切る！', isLogical: true },
+                  { text: 'ゴミ箱をいっぱいにしたいから！', isLogical: false },
+                  { text: 'パンを片づけるのが楽しいから！', isLogical: false }
+                ],
+                outcome: 'fail', moneyDelta: -3500, popDelta: -6, shikujiriId: 'b_waste',
+                resultTitle: 'もったいない大赤字！',
+                pochiComment: 'せっかく焼いたパンを50個も捨てて材料費が丸損だワン…食べ物を捨てるのももったいないワン！',
+                lesson: '売れ残り（フードロス）を減らす工夫が、利益と地球を守る！'
+              },
+              {
+                id: 'B', badge: 'B', icon: '🛍️', title: '夕方に「お楽しみ3個セット（お得パック）」をSNSで告知！', sub: '仕事や学校帰りの人にワクワクお得に届ける！',
+                reasons: [
+                  { text: 'お得に売り切れば赤字もロスも防げる！', isLogical: true },
+                  { text: '紙袋のデザインを見せたかったから！', isLogical: false },
+                  { text: 'SNSで写真をあげるのが趣味だから！', isLogical: false }
+                ],
+                outcome: 'great', moneyDelta: 3800, popDelta: 16,
+                resultTitle: '30分で完売！ご近所から大感謝！',
+                pochiComment: 'すごいアイデアだワン！「お得で楽しいし、フードロスも減らせていいね！」って新しいお客さんも増えたワン！',
+                lesson: '売れそうな時間と売り方を工夫すると、ピンチがファン作りのチャンスになる！'
+              },
+              {
+                id: 'C', badge: 'C', icon: '🪨', title: '余ったパンを次の日に「焼きたて！」と言って売る', sub: '温めなおせば気づかれないはず…',
+                reasons: [
+                  { text: '次の日に売れば材料費がムダにならない！', isLogical: true },
+                  { text: 'かたいパンのほうがアゴがきたえられる！', isLogical: false },
+                  { text: '朝ねぼうしてパンを焼きたくない！', isLogical: false }
+                ],
+                outcome: 'fail', moneyDelta: -1000, popDelta: -25, shikujiriId: 'b_hard',
+                resultTitle: '「これ昨日のパンじゃん！」と大怒り',
+                pochiComment: 'カッチカチですぐバレたワン！うそをつくとお客さんの信頼が一瞬でなくなるワン…',
+                lesson: '商売で「うそ」は絶対NG！正直さが一番の財産だ！'
+              }
+            ]
+          },
+          {
+            day: 3, weekday: '水ようび', tag: '信頼と品質：SNSで大行列',
+            headline: '人気インフルエンサーが「世界一のメロンパン！」と投稿！100人の大行列！',
+            pochiLine: '大変だワン！メロンパンを求めて100人も並んじゃったワン！オーブンがもうフル回転だワン！',
+            choices: [
+              {
+                id: 'A', badge: 'A', icon: '⚡', title: '焼き時間を半分にして、半生でもバンバン売りまくる', sub: '回転スピード重視で100人全員に売る！',
+                reasons: [
+                  { text: '今日だけで大もうけするチャンス！', isLogical: true },
+                  { text: '半生のほうがやわらかいかもしれない！', isLogical: false },
+                  { text: 'オーブンを早く休ませたいから！', isLogical: false }
+                ],
+                outcome: 'fail', moneyDelta: 1500, popDelta: -30, shikujiriId: 'b_raw',
+                resultTitle: '「中がドロドロ！」SNSで大炎上！',
+                pochiComment: 'お金はちょっと増えたけど、「生焼けでまずい！」って写真つきで拡散されて大ピンチだワン！',
+                lesson: '目先のお金のために品質を落とすと、大切な信頼が一瞬で消える！'
+              },
+              {
+                id: 'B', badge: 'B', icon: '⏰', title: '「おひとり様3個まで＆焼き上がり時間表」でサクサクを守る', sub: 'たくさんの人に最高のおいしさを届ける！',
+                reasons: [
+                  { text: 'おいしさを守ればまた来てくれる！', isLogical: true },
+                  { text: '時間表を書くのが楽しそうだから！', isLogical: false },
+                  { text: '3という数字が好きだから！', isLogical: false }
+                ],
+                outcome: 'great', moneyDelta: 3500, popDelta: 18,
+                resultTitle: '「サクふわ最高！」リピーター続出！',
+                pochiComment: '完璧な対応だワン！個数制限のおかげでみんな買えたし、焼き立ての味に感動してファンが増えたワン！',
+                lesson: '品質と公平さを守ることが、長く愛されるお店の一番の近道！'
+              },
+              {
+                id: 'C', badge: 'C', icon: '💰', title: '行列の人だけに、メロンパンをいきなり3倍の値段にする', sub: 'みんな欲しいんだから高くても買うでしょ！',
+                reasons: [
+                  { text: 'ほしい人が多いなら高く売れるはず！', isLogical: true },
+                  { text: 'メロンみたいに高級にしたいから！', isLogical: false },
+                  { text: 'レジの計算をむずかしくしたい！', isLogical: false }
+                ],
+                outcome: 'fail', moneyDelta: 1000, popDelta: -28, shikujiriId: 'b_scalp',
+                resultTitle: '「ぼったくり！」と大ブーイング',
+                pochiComment: '急に3倍はやりすぎだワン！「足元を見られた！」ってみんな怒って帰っちゃったワン…',
+                lesson: '理由のない急な値上げは、お客さんの信頼を一気に失うよ！'
+              }
+            ]
+          },
+          {
+            day: 4, weekday: '木ようび', tag: '競争戦略：大型スーパーとの戦い方',
+            headline: 'すぐとなりに大型スーパーが出現！工場で作った100円パンを山積み販売！',
+            pochiLine: 'ピンチだワン！となりで100円パンが山積みだワン！ウチのパンは200円なのに、どう戦う！？',
+            choices: [
+              {
+                id: 'A', badge: 'A', icon: '🏷️', title: '負けるな！ウチも全品80円に値下げする！', sub: '安さでぜったい勝ってみせる！',
+                reasons: [
+                  { text: '一番安ければお客さんは戻ってくる！', isLogical: true },
+                  { text: '80円ならおつりが計算しやすい！', isLogical: false },
+                  { text: 'お金は減っても気にしない！', isLogical: false }
+                ],
+                outcome: 'fail', moneyDelta: -4500, popDelta: 4, shikujiriId: 'b_pricewar',
+                resultTitle: '値下げ合戦で資金がピンチ！',
+                pochiComment: '工場で何万個も作るスーパーと「安さ勝負」をすると、手作りのパン屋さんは先に体力切れになるワン…',
+                lesson: '大企業と同じ「安さ勝負」は不利！別の強みで戦うのがコツだ！'
+              },
+              {
+                id: 'B', badge: 'B', icon: '🔔', title: '1時間ごとにチリンチリン♪「アツアツ焼きたてタイム」で勝負！', sub: '工場パンにはマネできない香りとホカホカ体験を売る！',
+                reasons: [
+                  { text: '安さじゃなく「焼きたての特別感」で勝負！', isLogical: true },
+                  { text: 'ベルをチリンチリン鳴らしたいから！', isLogical: false },
+                  { text: 'スーパーより元気な声を出したい！', isLogical: false }
+                ],
+                outcome: 'great', moneyDelta: 4500, popDelta: 16,
+                resultTitle: '「焼きたての香り最高！」大逆転！',
+                pochiComment: '大正解だワン！いい香りに誘われてスーパー帰りのお客さんまで来てくれたワン！「やっぱり焼きたてが一番！」だって！',
+                lesson: 'ライバルに真似できない強みを作ることを「差別化（さべつか）」というよ！'
+              },
+              {
+                id: 'C', badge: 'C', icon: '📣', title: 'スーパーの前で「工場パンはダメ！」と叫ぶ', sub: '気合と声の大きさで勝負だ！',
+                reasons: [
+                  { text: '直接アピールすれば気づいてくれる！', isLogical: true },
+                  { text: 'のどを鍛えるトレーニングになる！', isLogical: false },
+                  { text: 'スーパーの店長と友だちになりたい！', isLogical: false }
+                ],
+                outcome: 'fail', moneyDelta: -1000, popDelta: -22, shikujiriId: 'b_noisy',
+                resultTitle: '「ちょっとこわいパン屋さん…」と逆効果！',
+                pochiComment: '社長、となりのお店の悪口を叫ぶのはダメだワン！お客さんもドン引きしちゃったワン…',
+                lesson: 'ライバルを攻撃するより、自分のお店の魅力を磨くほうがずっと強い！'
+              }
+            ]
+          },
+          {
+            day: 5, weekday: '金ようび（最終日）', tag: '地政学：世界の海と輸入小麦',
+            headline: '世界の海で大トラブル！船が通れず輸入小麦が届かない大ピンチ！',
+            pochiLine: '最終日に最大のピンチだワン！遠い国の海で船が足止めされて、外国の小麦粉が届かないかもしれないワン！',
+            choices: [
+              {
+                id: 'A', badge: 'A', icon: '🍠', title: '地元農家の「国産米粉＆さつまいも」で新名物パンを作る！', sub: '輸入にたよらないもちもち新メニュー！',
+                reasons: [
+                  { text: '遠くの船にたよらず近くから調達する！', isLogical: true },
+                  { text: 'さつまいもの色が秋っぽくて好き！', isLogical: false },
+                  { text: '小麦パンにちょっとあきていたから！', isLogical: false }
+                ],
+                outcome: 'great', moneyDelta: 5000, popDelta: 18,
+                resultTitle: '「もちもち甘くて最高！」大ヒット！',
+                pochiComment: 'ブラボー社長！世界のニュースを先読みして、地元の農家さんと組んだのが大成功だワン！お店は大繁盛だ〜！',
+                lesson: '世界の出来事は身近なお店にも届く。仕入れ先を分ける「リスク分散」が大事！'
+              },
+              {
+                id: 'B', badge: 'B', icon: '😪', title: '「なんとかなるっしょ！」と何もしないで待つ', sub: '遠い海の話だし、きっとすぐ届くはず…',
+                reasons: [
+                  { text: 'そのうち船が動いて届くはず！', isLogical: true },
+                  { text: '考えるのがめんどくさくなった！', isLogical: false },
+                  { text: 'パンがなくてもお店は開けられる！', isLogical: false }
+                ],
+                outcome: 'fail', moneyDelta: -2500, popDelta: -18, shikujiriId: 'b_noguard',
+                resultTitle: '本当に小麦切れ！棚がスカスカに…',
+                pochiComment: 'ほら〜！本当に船が来なくてパンが焼けなくなっちゃったワン！ニュースを見たら早めの準備が大事だワン！',
+                lesson: '世界のニュースを「自分ごと」として早めに動ける社長が強い！'
+              },
+              {
+                id: 'C', badge: 'C', icon: '📦', title: 'あやしい業者から5倍の値段で小麦を買い占める', sub: 'いくら高くても小麦だけは切らせない！',
+                reasons: [
+                  { text: '小麦がないとパンが焼けないから！', isLogical: true },
+                  { text: '高い小麦のほうがレア感がある！', isLogical: false },
+                  { text: '倉庫を小麦でいっぱいにしたい！', isLogical: false }
+                ],
+                outcome: 'fail', moneyDelta: -6000, popDelta: -5, shikujiriId: 'b_panic',
+                resultTitle: 'お財布が大爆発！高値づかみのワナ',
+                pochiComment: 'ぎゃー！5倍の値段で買ったせいで、お金が一気に吹っ飛んだワン！ピンチの時こそ冷静に考えようワン…',
+                lesson: 'パニック買い（高値づかみ）は一番キケン！代わりのアイデアを探そう！'
+              }
+            ]
+          }
+        ]
+      },
+
+      cafe: {
+        id: 'cafe',
+        name: 'ミラクル珈琲',
+        shortName: '珈琲屋さん',
+        emoji: '☕',
+        tagline: '香りとくつろぎの名店へ！',
+        themeClass: 'theme-cafe',
+        awningClass: 'awning-cafe',
+        accentBg: '#EFE5DC',
+        badgeBg: '#6F4E37',
+        rankSTitle: '伝説の珈琲マスター！',
+        rankATitle: '街の愛されカリスママスター',
+        rankBTitle: 'がんばりやさんの珈琲店長',
+        rankCTitle: 'かけだしカフェ店長',
+        shikujiri: {
+          c_thin: { id: 'c_thin', icon: '💧', title: 'シャバシャバ珈琲事件', desc: '豆をケチってお湯をふやすと、コーヒー好きのお客さんが一瞬で離れてしまう！' },
+          c_rent: { id: 'c_rent', icon: '🏠', title: '家賃は待ってくれない！', desc: 'お店を休んで売上がゼロでも、家賃や電気代（固定費）は毎日減っていくのだ！' },
+          c_scary: { id: 'c_scary', icon: '😠', title: 'こわいマスターの噂', desc: 'お客さんをこわい顔で追い出すと、「居心地が悪いお店」と悪評が広がってしまう！' },
+          c_chair: { id: 'c_chair', icon: '🪑', title: 'おしり痛いカフェ', desc: 'わざと座りにくいイスに変えると、カフェの魅力である「くつろぎ」が台無しに！' },
+          c_brown: { id: 'c_brown', icon: '🔥', title: 'ガッカリ茶色ミルク事件', desc: '話題のラテアートを雑に作ると、期待して並んだお客さんがSNSでガッカリ拡散！' },
+          c_scalp: { id: 'c_scalp', icon: '🤑', title: 'ぼったくりラテ炎上', desc: '行列を見て急に1杯2,000円にすると、「足元を見られた！」と大炎上する！' },
+          c_pricewar: { id: 'c_pricewar', icon: '🥊', title: '80円コーヒー大赤字', desc: '大手コンビニの100円コーヒーと安さ勝負すると、個人カフェはすぐ赤字になる！' },
+          c_noisy: { id: 'c_noisy', icon: '📢', title: 'となりの迷惑マスター', desc: 'コンビニの前で叫んでもお客さんは来ない。カフェならではの価値を磨こう！' },
+          c_noguard: { id: 'c_noguard', icon: '🙈', title: '豆ゼロの珈琲屋さん', desc: '世界のニュースを放置すると、本当に豆が届かず看板メニューが出せなくなる！' },
+          c_panic: { id: 'c_panic', icon: '😱', title: '高値づかみパニック', desc: 'あわてて5倍の値段で豆を買い占めると、一瞬でお店の資金が吹っ飛んでしまう！' }
+        },
+        days: [
+          {
+            day: 1, weekday: '月ようび', tag: '世界と気候：産地ショックと値上げ',
+            headline: 'ブラジルで異常気象！コーヒー豆の値段がいきなり30%値上がり！',
+            pochiLine: '社長〜！コーヒー豆の産地ブラジルが大雨と干ばつで、豆の値段がドカンと上がっちゃったワン！',
+            choices: [
+              {
+                id: 'A', badge: 'A', icon: '💧', title: '豆を半分にして、お湯をたっぷり増やす', sub: '色が黒ければバレないかも…？',
+                reasons: [
+                  { text: '豆を減らせば材料費がうくはず！', isLogical: true },
+                  { text: 'うすいほうがゴクゴク飲めるから！', isLogical: false },
+                  { text: 'お湯がたっぷり余っているから！', isLogical: false }
+                ],
+                outcome: 'fail', moneyDelta: -500, popDelta: -22, shikujiriId: 'c_thin',
+                resultTitle: '「これ麦茶！？」と大ショック',
+                pochiComment: 'コーヒー好きの常連さんに一瞬でバレたワン！香りが大事な珈琲屋さんで豆をケチっちゃダメだワン…',
+                lesson: 'お店の一番のウリ（香り・味）を落とすと信頼が一気に下がる！'
+              },
+              {
+                id: 'B', badge: 'B', icon: '✨', title: '50円値上げして「目の前で挽きたて＆香り体験ブレンド」に！', sub: '香りも楽しめる特別な1杯にグレードアップ！',
+                reasons: [
+                  { text: '高くても大満足なら喜んで飲んでもらえる！', isLogical: true },
+                  { text: 'ミルをグルグル回すのが楽しいから！', isLogical: false },
+                  { text: '高いメニューのほうがカッコいい！', isLogical: false }
+                ],
+                outcome: 'great', moneyDelta: 3500, popDelta: 14,
+                resultTitle: '「香り最高！」特製ブレンド大ヒット！',
+                pochiComment: '「50円高くても、目の前で挽いてくれるなんて最高！」って大好評だワン！価値を上げれば値上げも納得だね！',
+                lesson: '値上げするときは「それ以上の価値（香り・体験）」をプラスしよう！'
+              },
+              {
+                id: 'C', badge: 'C', icon: '🚪', title: '豆が安くなるまで1週間お店を休む', sub: '休めばお金も減らないはず…？',
+                reasons: [
+                  { text: '豆が安くなるのをじっくり待つ！', isLogical: true },
+                  { text: '休めばお金は1円も減らないはず！', isLogical: false },
+                  { text: '社長もたまにはゲームしたい！', isLogical: false }
+                ],
+                outcome: 'fail', moneyDelta: -3500, popDelta: -10, shikujiriId: 'c_rent',
+                resultTitle: '休んだのに大赤字！？',
+                pochiComment: '社長〜！お店を休んでも「家賃」は毎日かかるんだワン！売上ゼロでお金だけ減っちゃった…',
+                lesson: '休んでもかかるお金を「固定費（こていひ）」というよ！'
+              }
+            ]
+          },
+          {
+            day: 2, weekday: '火ようび', tag: '経営の知恵：回転率と客単価',
+            headline: '雨の日で満席！でも1杯で3時間長居する人が多くて売上が伸びない！',
+            pochiLine: '社長〜！席はいっぱいなのに、みんなコーヒー1杯でずっとパソコンしてて新しいお客さんが入れないワン！',
+            choices: [
+              {
+                id: 'A', badge: 'A', icon: '😠', title: '「1時間たったら出ていって！」とこわい顔で追い出す', sub: 'どんどん入れ替えれば売上が上がるはず！',
+                reasons: [
+                  { text: '席を空ければ新しいお客さんが入れる！', isLogical: true },
+                  { text: 'こわいマスターのほうが渋くてカッコいい！', isLogical: false },
+                  { text: 'パソコンのカタカタ音がきらいだから！', isLogical: false }
+                ],
+                outcome: 'fail', moneyDelta: -1000, popDelta: -22, shikujiriId: 'c_scary',
+                resultTitle: '「こわいカフェ」と悪評が広まった！',
+                pochiComment: 'せっかくくつろぎに来たのに追い出されたら悲しいワン…SNSで「こわいお店」って書かれちゃったワン！',
+                lesson: 'お客さんをイヤな気持ちにさせずに売上を上げる工夫を考えよう！'
+              },
+              {
+                id: 'B', badge: 'B', icon: '🍰', title: '「おかわり半額＆焼きたてケーキの午後セット」をおすすめ！', sub: 'くつろぐ人がもう1品頼みたくなる仕組み！',
+                reasons: [
+                  { text: '1人あたりの注文を増やせば売上アップ！', isLogical: true },
+                  { text: 'ポチもケーキが食べたかったから！', isLogical: false },
+                  { text: 'お皿をたくさん洗いたいから！', isLogical: false }
+                ],
+                outcome: 'great', moneyDelta: 4000, popDelta: 15,
+                resultTitle: 'ケーキセットが大人気で売上アップ！',
+                pochiComment: 'さすが名社長！「ちょうど小腹がすいてた！おかわりも嬉しい！」ってみんなニコニコで注文してくれたワン！',
+                lesson: '1人のお客さんが買う金額を「客単価（きゃくたんか）」というよ！'
+              },
+              {
+                id: 'C', badge: 'C', icon: '🪑', title: 'イスをぜんぶ硬くて座りにくい丸イスに変える', sub: 'おしりが痛くなれば早く帰るはず！',
+                reasons: [
+                  { text: '座りにくければ長居されなくなる！', isLogical: true },
+                  { text: '丸イスのほうがオシャレだから！', isLogical: false },
+                  { text: 'おしりをきたえるカフェにしたい！', isLogical: false }
+                ],
+                outcome: 'fail', moneyDelta: -2000, popDelta: -18, shikujiriId: 'c_chair',
+                resultTitle: '「おしり痛い！」と常連さんが激減',
+                pochiComment: 'イスの買い替えにお金もかかったのに、「居心地わるっ！」って誰も来なくなっちゃったワン…',
+                lesson: 'カフェの価値は「ホッとできる空間」。魅力を削ってはいけない！'
+              }
+            ]
+          },
+          {
+            day: 3, weekday: '水ようび', tag: '信頼と品質：SNSで大行列',
+            headline: '柴犬ラテアートがSNSで10万いいね！お店の前に100人の大行列！',
+            pochiLine: 'うわぁ〜！ボクそっくりのラテアートがバズって100人も並んじゃったワン！作るのに時間がかかるワン！',
+            choices: [
+              {
+                id: 'A', badge: 'A', icon: '⚡', title: 'スピード優先！絵を描かずただの茶色いミルクを出す', sub: 'ラテには変わりないからどんどん出そう！',
+                reasons: [
+                  { text: '今日だけで大もうけするチャンス！', isLogical: true },
+                  { text: '茶色いほうがシンプルで大人っぽい！', isLogical: false },
+                  { text: '絵を描くのがつかれちゃった！', isLogical: false }
+                ],
+                outcome: 'fail', moneyDelta: 1500, popDelta: -30, shikujiriId: 'c_brown',
+                resultTitle: '「柴犬どこ！？」SNSで大炎上！',
+                pochiComment: 'みんなかわいい柴犬を楽しみにして並んだのに、ガッカリ投稿があふれて人気が大暴落だワン！',
+                lesson: 'お客さんの期待を裏切ると、大切な信頼が一瞬で消えてしまう！'
+              },
+              {
+                id: 'B', badge: 'B', icon: '🎫', title: 'ラテアートは「1日50杯限定」、普通の珈琲はテイクアウト窓口へ！', sub: '品質を守りつつ、早く買いたい人も待たせない！',
+                reasons: [
+                  { text: '品質を守りながら行列もスムーズにする！', isLogical: true },
+                  { text: '窓口を2つにするとお店っぽくて楽しい！', isLogical: false },
+                  { text: '50杯以上はミルクが重いから！', isLogical: false }
+                ],
+                outcome: 'great', moneyDelta: 3800, popDelta: 18,
+                resultTitle: '「かわいすぎ＆気が利く！」大絶賛！',
+                pochiComment: 'パーフェクトだワン！丁寧なラテアートに大感動だし、テイクアウト窓口で常連さんも待たずに買えたワン！',
+                lesson: 'お客さんの目的に合わせて売り方を分けると、みんなハッピーになる！'
+              },
+              {
+                id: 'C', badge: 'C', icon: '💰', title: '行列の人だけに、ラテを1杯2,000円に値上げする', sub: 'バズってるんだから高くても買うでしょ！',
+                reasons: [
+                  { text: 'ほしい人が多いなら高く売れるはず！', isLogical: true },
+                  { text: '2,000円札を見てみたいから！', isLogical: false },
+                  { text: 'レジの計算をむずかしくしたい！', isLogical: false }
+                ],
+                outcome: 'fail', moneyDelta: 1000, popDelta: -28, shikujiriId: 'c_scalp',
+                resultTitle: '「ぼったくりカフェ！」と大炎上',
+                pochiComment: '急に2,000円はやりすぎだワン！「足元を見られた！」ってみんな怒って帰っちゃったワン…',
+                lesson: '理由のない急な値上げは、お客さんの信頼を一気に失うよ！'
+              }
+            ]
+          },
+          {
+            day: 4, weekday: '木ようび', tag: '競争戦略：コンビニ100円珈琲との戦い',
+            headline: 'すぐとなりに大手コンビニが出現！「挽きたて100円コーヒー」が大人気！',
+            pochiLine: 'ピンチだワン！となりで100円コーヒーが飛ぶように売れてるワン！ウチは400円なのにどうする！？',
+            choices: [
+              {
+                id: 'A', badge: 'A', icon: '🏷️', title: '負けるな！ウチも1杯80円に値下げする！', sub: '安さでぜったい勝ってみせる！',
+                reasons: [
+                  { text: '一番安ければお客さんは戻ってくる！', isLogical: true },
+                  { text: '80円ならおつりが計算しやすい！', isLogical: false },
+                  { text: 'お金は減っても気にしない！', isLogical: false }
+                ],
+                outcome: 'fail', moneyDelta: -4500, popDelta: 4, shikujiriId: 'c_pricewar',
+                resultTitle: '80円コーヒーで大赤字！',
+                pochiComment: '全国に何万店もあるコンビニと「安さ勝負」をすると、小さな珈琲屋さんは先に体力切れになるワン…',
+                lesson: '大企業と同じ「安さ勝負」は不利！別の強みで戦うのがコツだ！'
+              },
+              {
+                id: 'B', badge: 'B', icon: '🎵', title: '好みを聞いて豆を選ぶ「おすすめ診断」とホッとする空間で勝負！', sub: 'コンビニに真似できない「人との会話とくつろぎ」を売る！',
+                reasons: [
+                  { text: '安さじゃなく「ここだけの体験」で勝負！', isLogical: true },
+                  { text: '占いや診断ごっこが好きだから！', isLogical: false },
+                  { text: 'コンビニより長い時間おしゃべりしたい！', isLogical: false }
+                ],
+                outcome: 'great', moneyDelta: 4500, popDelta: 16,
+                resultTitle: '「私にぴったりの1杯！」ファン急増！',
+                pochiComment: '大正解だワン！「コンビニは急ぐとき、休日はミラクル珈琲！」って使い分けてくれる常連さんが増えたワン！',
+                lesson: 'ライバルと違う強みを作ることを「差別化（さべつか）」というよ！'
+              },
+              {
+                id: 'C', badge: 'C', icon: '📣', title: 'コンビニの前で「ウチのほうがオシャレ！」と叫ぶ', sub: '気合と声の大きさで勝負だ！',
+                reasons: [
+                  { text: '直接アピールすれば気づいてくれる！', isLogical: true },
+                  { text: 'のどを鍛えるトレーニングになる！', isLogical: false },
+                  { text: 'コンビニの店員さんと友だちになりたい！', isLogical: false }
+                ],
+                outcome: 'fail', moneyDelta: -1000, popDelta: -22, shikujiriId: 'c_noisy',
+                resultTitle: '「ちょっとこわいマスター…」と逆効果！',
+                pochiComment: '社長、となりのお店の前で叫ぶのはダメだワン！おしゃれなカフェのイメージが台無しだワン…',
+                lesson: 'ライバルを攻撃するより、自分のお店の魅力を磨くほうがずっと強い！'
+              }
+            ]
+          },
+          {
+            day: 5, weekday: '金ようび（最終日）', tag: '地政学：世界の海とサプライチェーン',
+            headline: '世界の海で大トラブル！貨物船が遠回りになり、いつもの豆が届かない！',
+            pochiLine: '最終日に最大のピンチだワン！遠い国の海で船が足止めされて、来週いつものコーヒー豆が届かないワン！',
+            choices: [
+              {
+                id: 'A', badge: 'A', icon: '🍵', title: '別の大陸の豆や「国産ほうじ茶ラテ」など仕入れ先を広げる！', sub: '1つの国にたよらない新しい魅力メニュー！',
+                reasons: [
+                  { text: '仕入れ先を分けてリスクを減らす！', isLogical: true },
+                  { text: 'ほうじ茶の色が落ち着くから！', isLogical: false },
+                  { text: 'コーヒーにちょっとあきていたから！', isLogical: false }
+                ],
+                outcome: 'great', moneyDelta: 5000, popDelta: 18,
+                resultTitle: '「ほうじ茶ラテも絶品！」大逆転ヒット！',
+                pochiComment: 'ブラボー社長！世界のニュースを先読みして仕入れ先を広げたのが大成功！コーヒーが苦手な人まで来てくれたワン！',
+                lesson: '世界の出来事は身近なお店にも届く。仕入れ先を分ける「リスク分散」が大事！'
+              },
+              {
+                id: 'B', badge: 'B', icon: '😪', title: '「なんとかなるっしょ！」と何もしないで待つ', sub: '遠い海の話だし、きっとすぐ届くはず…',
+                reasons: [
+                  { text: 'そのうち船が動いて届くはず！', isLogical: true },
+                  { text: '考えるのがめんどくさくなった！', isLogical: false },
+                  { text: 'お水だけ出しても誰も気づかない！', isLogical: false }
+                ],
+                outcome: 'fail', moneyDelta: -2500, popDelta: -18, shikujiriId: 'c_noguard',
+                resultTitle: '本当に豆切れ！珈琲が出せない…',
+                pochiComment: 'ほら〜！本当に船が来なくて「コーヒー売り切れ」になっちゃったワン！ニュースを見たら早めの準備が大事だワン！',
+                lesson: '世界のニュースを「自分ごと」として早めに動ける社長が強い！'
+              },
+              {
+                id: 'C', badge: 'C', icon: '📦', title: 'あやしい業者から5倍の値段で豆を買い占める', sub: 'いくら高くても豆だけは切らせない！',
+                reasons: [
+                  { text: '豆がないとお客さんが怒るから！', isLogical: true },
+                  { text: '高い豆のほうがレア感がある！', isLogical: false },
+                  { text: '倉庫を豆でいっぱいにしたい！', isLogical: false }
+                ],
+                outcome: 'fail', moneyDelta: -6000, popDelta: -5, shikujiriId: 'c_panic',
+                resultTitle: 'お財布が大爆発！高値づかみのワナ',
+                pochiComment: 'ぎゃー！5倍の値段で買ったせいで、お金が一気に吹っ飛んだワン！ピンチの時こそ冷静に考えようワン…',
+                lesson: 'パニック買い（高値づかみ）は一番キケン！代わりのアイデアを探そう！'
+              }
+            ]
+          }
+        ]
+      }
+    };
+
+    // =========================================
+    // SVGイラスト（ポチ秘書＆3業種ロゴ）
+    // =========================================
+    function renderPochiSVG(mood = 'normal', size = 84) {
+      const sweat = mood === 'panic' ? `<path d="M74 22 C74 22 80 30 74 34 C68 30 74 22 74 22 Z" fill="#4CC9F0" stroke="#2D1E17" stroke-width="2"/>` : '';
+      const sparkles = mood === 'happy' ? `
+        <path d="M12 18 L15 11 L18 18 L25 21 L18 24 L15 31 L12 24 L5 21 Z" fill="#FFD166" stroke="#2D1E17" stroke-width="1.5"/>
+        <circle cx="80" cy="18" r="4" fill="#FF595E" stroke="#2D1E17" stroke-width="1.5"/>
+      ` : '';
+      const shockLines = mood === 'shock' ? `
+        <line x1="12" y1="12" x2="12" y2="28" stroke="#4361EE" stroke-width="3" stroke-linecap="round"/>
+        <line x1="18" y1="10" x2="18" y2="24" stroke="#4361EE" stroke-width="3" stroke-linecap="round"/>
+        <line x1="78" y1="12" x2="78" y2="26" stroke="#4361EE" stroke-width="3" stroke-linecap="round"/>
+      ` : '';
+
+      let eyes = `
+        <circle cx="38" cy="48" r="4.2" fill="#2D1E17"/>
+        <circle cx="36.5" cy="46.5" r="1.4" fill="#FFFFFF"/>
+        <circle cx="58" cy="48" r="4.2" fill="#2D1E17"/>
+        <circle cx="56.5" cy="46.5" r="1.4" fill="#FFFFFF"/>
+      `;
+      let mouth = `<path d="M43 58 Q48 63 53 58" fill="none" stroke="#2D1E17" stroke-width="2.6" stroke-linecap="round"/>`;
+
+      if (mood === 'panic') {
+        eyes = `
+          <circle cx="38" cy="48" r="5" fill="#FFFFFF" stroke="#2D1E17" stroke-width="2.2"/>
+          <circle cx="38" cy="48" r="2" fill="#2D1E17"/>
+          <circle cx="58" cy="48" r="5" fill="#FFFFFF" stroke="#2D1E17" stroke-width="2.2"/>
+          <circle cx="58" cy="48" r="2" fill="#2D1E17"/>
+        `;
+        mouth = `<ellipse cx="48" cy="61" rx="5.5" ry="4" fill="#FF595E" stroke="#2D1E17" stroke-width="2.2"/>`;
+      } else if (mood === 'happy') {
+        eyes = `
+          <path d="M33 49 Q38 42 43 49" fill="none" stroke="#2D1E17" stroke-width="3" stroke-linecap="round"/>
+          <path d="M53 49 Q58 42 63 49" fill="none" stroke="#2D1E17" stroke-width="3" stroke-linecap="round"/>
+        `;
+        mouth = `<path d="M41 57 Q48 66 55 57 Z" fill="#FF595E" stroke="#2D1E17" stroke-width="2.2"/>`;
+      } else if (mood === 'shock') {
+        eyes = `
+          <path d="M34 44 L42 52 M42 44 L34 52" stroke="#2D1E17" stroke-width="2.8" stroke-linecap="round"/>
+          <path d="M54 44 L62 52 M62 44 L54 52" stroke="#2D1E17" stroke-width="2.8" stroke-linecap="round"/>
+        `;
+        mouth = `<path d="M41 62 Q48 56 55 62" fill="none" stroke="#2D1E17" stroke-width="2.8" stroke-linecap="round"/>`;
+      }
+
+      return `
+        <svg width="${size}" height="${size}" viewBox="0 0 96 96" class="shrink-0 overflow-visible" aria-hidden="true">
+          ${sparkles}${shockLines}
+          <path d="M24 38 L18 16 L38 26 Z" fill="#F4A261" stroke="#2D1E17" stroke-width="3" stroke-linejoin="round"/>
+          <path d="M25 34 L22 22 L33 27 Z" fill="#FFE5B4"/>
+          <path d="M72 38 L78 16 L58 26 Z" fill="#F4A261" stroke="#2D1E17" stroke-width="3" stroke-linejoin="round"/>
+          <path d="M71 34 L74 22 L63 27 Z" fill="#FFE5B4"/>
+          <path d="M26 74 Q48 66 70 74 L74 92 L22 92 Z" fill="#264653" stroke="#2D1E17" stroke-width="3" stroke-linejoin="round"/>
+          <polygon points="48,72 42,84 48,91 54,84" fill="#FF595E" stroke="#2D1E17" stroke-width="2.2" stroke-linejoin="round"/>
+          <ellipse cx="48" cy="50" rx="28" ry="24" fill="#F4A261" stroke="#2D1E17" stroke-width="3"/>
+          <path d="M24 54 Q36 48 48 55 Q60 48 72 54 Q68 72 48 73 Q28 72 24 54 Z" fill="#FFF8E7"/>
+          <ellipse cx="38" cy="39" rx="3.5" ry="2.2" fill="#FFF8E7"/>
+          <ellipse cx="58" cy="39" rx="3.5" ry="2.2" fill="#FFF8E7"/>
+          <circle cx="29" cy="56" r="4" fill="#FF8FA3" opacity="0.7"/>
+          <circle cx="67" cy="56" r="4" fill="#FF8FA3" opacity="0.7"/>
+          ${eyes}
+          <rect x="30" y="42" width="16" height="12" rx="4" fill="none" stroke="#2D1E17" stroke-width="2"/>
+          <rect x="50" y="42" width="16" height="12" rx="4" fill="none" stroke="#2D1E17" stroke-width="2"/>
+          <line x1="46" y1="48" x2="50" y2="48" stroke="#2D1E17" stroke-width="2"/>
+          <ellipse cx="48" cy="54" rx="4" ry="2.8" fill="#2D1E17"/>
+          ${mouth}${sweat}
+        </svg>
+      `;
+    }
+
+    function renderShopSVG(shopId, size = 66) {
+      if (shopId === 'ramen') {
+        return `
+          <svg width="${size}" height="${size}" viewBox="0 0 100 100" class="overflow-visible" aria-hidden="true">
+            <!-- 湯気 -->
+            <path d="M34 26 Q30 18 35 12" fill="none" stroke="#FF8FA3" stroke-width="3.5" stroke-linecap="round"/>
+            <path d="M50 22 Q46 14 51 8" fill="none" stroke="#FF8FA3" stroke-width="3.5" stroke-linecap="round"/>
+            <path d="M66 26 Q62 18 67 12" fill="none" stroke="#FF8FA3" stroke-width="3.5" stroke-linecap="round"/>
+            <!-- お箸 -->
+            <line x1="58" y1="42" x2="90" y2="20" stroke="#8D5524" stroke-width="4" stroke-linecap="round"/>
+            <line x1="62" y1="46" x2="92" y2="29" stroke="#8D5524" stroke-width="4" stroke-linecap="round"/>
+            <!-- 具材（なると＆海苔＆味玉） -->
+            <rect x="20" y="34" width="14" height="18" rx="2" fill="#2D1E17"/>
+            <circle cx="64" cy="46" r="10" fill="#FFF8E7" stroke="#2D1E17" stroke-width="2.5"/>
+            <circle cx="64" cy="46" r="5" fill="#FF9F1C"/>
+            <circle cx="42" cy="46" r="9" fill="#FFFFFF" stroke="#2D1E17" stroke-width="2.5"/>
+            <path d="M42 42 C46 42 46 49 41 49 C38 49 38 45 42 45" fill="none" stroke="#FF595E" stroke-width="2.2" stroke-linecap="round"/>
+            <!-- どんぶり -->
+            <path d="M14 50 L86 50 C84 78 68 86 50 86 C32 86 16 78 14 50 Z" fill="#E63946" stroke="#2D1E17" stroke-width="3.5" stroke-linejoin="round"/>
+            <rect x="34" y="84" width="32" height="8" rx="3" fill="#B51724" stroke="#2D1E17" stroke-width="3"/>
+            <!-- 雷文ライン -->
+            <line x1="22" y1="60" x2="78" y2="60" stroke="#FFD166" stroke-width="4" stroke-dasharray="6 4"/>
+          </svg>
+        `;
+      }
+      if (shopId === 'bakery') {
+        return `
+          <svg width="${size}" height="${size}" viewBox="0 0 100 100" class="overflow-visible" aria-hidden="true">
+            <path d="M14 26 L17 19 L20 26 L27 29 L20 32 L17 39 L14 32 L7 29 Z" fill="#FFD166" stroke="#2D1E17" stroke-width="1.8"/>
+            <!-- クロワッサン本体 -->
+            <path d="M16 66 C14 44 34 28 50 28 C66 28 86 44 84 66 C82 76 70 76 64 68 C58 72 42 72 36 68 C30 76 18 76 16 66 Z" fill="#F4A261" stroke="#2D1E17" stroke-width="3.5" stroke-linejoin="round"/>
+            <!-- 層ライン -->
+            <path d="M35 32 Q31 50 36 68" fill="none" stroke="#2D1E17" stroke-width="3" stroke-linecap="round"/>
+            <path d="M65 32 Q69 50 64 68" fill="none" stroke="#2D1E17" stroke-width="3" stroke-linecap="round"/>
+            <path d="M50 28 Q50 48 50 70" fill="none" stroke="#E76F51" stroke-width="2.5" stroke-linecap="round"/>
+            <!-- ツヤ -->
+            <ellipse cx="43" cy="41" rx="5" ry="2.5" transform="rotate(-20 43 41)" fill="#FFF3D1"/>
+          </svg>
+        `;
+      }
+      // cafe
+      return `
+        <svg width="${size}" height="${size}" viewBox="0 0 100 100" class="overflow-visible" aria-hidden="true">
+          <!-- 湯気 -->
+          <path d="M38 28 Q34 20 39 14" fill="none" stroke="#B08968" stroke-width="3.5" stroke-linecap="round"/>
+          <path d="M54 24 Q50 16 55 10" fill="none" stroke="#B08968" stroke-width="3.5" stroke-linecap="round"/>
+          <!-- 取っ手 -->
+          <path d="M72 46 C86 46 86 68 70 68" fill="none" stroke="#2D1E17" stroke-width="7" stroke-linecap="round"/>
+          <path d="M72 46 C86 46 86 68 70 68" fill="none" stroke="#FFF8E7" stroke-width="2.5" stroke-linecap="round"/>
+          <!-- カップ -->
+          <path d="M22 38 L74 38 L68 76 C67 82 60 85 48 85 C36 85 29 82 28 76 Z" fill="#FFFDF7" stroke="#2D1E17" stroke-width="3.5" stroke-linejoin="round"/>
+          <!-- 珈琲＆ハートラテアート -->
+          <ellipse cx="48" cy="38" rx="26" ry="7" fill="#6F4E37" stroke="#2D1E17" stroke-width="3"/>
+          <path d="M48 41 C45 38 41 39 43 36 C45 34 48 36 48 36 C48 36 51 34 53 36 C55 39 51 38 48 41 Z" fill="#FFF8E7"/>
+          <!-- ソーサー -->
+          <ellipse cx="48" cy="86" rx="34" ry="6" fill="#4ECDC4" stroke="#2D1E17" stroke-width="3"/>
+        </svg>
+      `;
+    }
+
+    // =========================================
+    // ゲーム状態管理
+    // =========================================
+    const STORAGE_KEY = 'miracle_shops_shikujiri_v2';
+    const BEST_KEY = 'miracle_shops_best_v2';
+
+    const state = {
+      screen: 'title', // 'title' | 'play_action' | 'play_reason' | 'result' | 'ending' | 'gameover'
+      currentShopId: null,
+      zukanTabShopId: 'ramen',
+      dayIndex: 0,
+      money: 10000,
+      popularity: 50,
+      selectedChoice: null,
+      shuffledReasons: [],
+      lastResult: null,
+      bonusCount: 0,
+      greatCount: 0,
+      collectedShikujiri: loadShikujiri(),
+      bestScores: loadBestScores(),
+      gameoverReason: ''
+    };
+
+    function loadShikujiri() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        return raw ? JSON.parse(raw) : [];
+      } catch { return []; }
+    }
+
+    function saveShikujiri(id) {
+      if (!id) return false;
+      if (!state.collectedShikujiri.includes(id)) {
+        state.collectedShikujiri.push(id);
+        try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state.collectedShikujiri)); } catch {}
+        return true;
+      }
+      return false;
+    }
+
+    function loadBestScores() {
+      try {
+        const raw = localStorage.getItem(BEST_KEY);
+        return raw ? JSON.parse(raw) : {};
+      } catch { return {}; }
+    }
+
+    function saveBestScore(shopId, score) {
+      const prev = state.bestScores[shopId] || 0;
+      if (score > prev) {
+        state.bestScores[shopId] = score;
+        try { localStorage.setItem(BEST_KEY, JSON.stringify(state.bestScores)); } catch {}
+        return true;
+      }
+      return false;
+    }
+
+    function getCurrentShop() {
+      return state.currentShopId ? SHOPS[state.currentShopId] : null;
+    }
+
+    function applyBodyTheme(shopId) {
+      document.body.classList.remove('theme-ramen', 'theme-bakery', 'theme-cafe');
+      if (shopId && SHOPS[shopId]) {
+        document.body.classList.add(SHOPS[shopId].themeClass);
+      }
+    }
+
+    function startShopGame(shopId, skipBriefing = false) {
+      Sound.tap();
+      state.currentShopId = shopId;
+      state.zukanTabShopId = shopId;
+      state.dayIndex = 0;
+      state.money = 10000;
+      state.popularity = 50;
+      state.selectedChoice = null;
+      state.lastResult = null;
+      state.bonusCount = 0;
+      state.greatCount = 0;
+      state.gameoverReason = '';
+      applyBodyTheme(shopId);
+      if (skipBriefing) {
+        state.screen = 'play_action';
+        Sound.news();
+      } else {
+        state.screen = 'briefing';
+      }
+      render();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function beginDayOne() {
+      Sound.tap();
+      state.screen = 'play_action';
+      Sound.news();
+      render();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function selectAction(choiceId) {
+      Sound.tap();
+      const dayData = getCurrentShop().days[state.dayIndex];
+      state.selectedChoice = dayData.choices.find(c => c.id === choiceId);
+      state.shuffledReasons = state.selectedChoice.reasons
+        .map((r, idx) => ({ ...r, origIdx: idx }))
+        .sort(() => Math.random() - 0.5);
+      state.screen = 'play_reason';
+      render();
+    }
+
+    function backToAction() {
+      Sound.tap();
+      state.selectedChoice = null;
+      state.screen = 'play_action';
+      render();
+    }
+
+    function selectReason(shuffledIdx) {
+      const choice = state.selectedChoice;
+      const reason = state.shuffledReasons[shuffledIdx];
+      const isGreat = choice.outcome === 'great';
+      const isLogical = reason.isLogical;
+
+      let moneyDelta = choice.moneyDelta;
+      let popDelta = choice.popDelta;
+      let bonusTriggered = false;
+
+      if (isGreat && isLogical) {
+        bonusTriggered = true;
+        moneyDelta += 2000;
+        popDelta += 6;
+        state.bonusCount += 1;
+      }
+      if (isGreat) state.greatCount += 1;
+
+      state.money = Math.max(0, state.money + moneyDelta);
+      state.popularity = Math.max(0, Math.min(100, state.popularity + popDelta));
+
+      let isNewShikujiri = false;
+      if (choice.shikujiriId) {
+        isNewShikujiri = saveShikujiri(choice.shikujiriId);
+      }
+
+      state.lastResult = {
+        choice, reason, isGreat, isLogical, bonusTriggered, moneyDelta, popDelta, isNewShikujiri
+      };
+
+      if (bonusTriggered) Sound.bonus();
+      else if (isGreat) Sound.success();
+      else Sound.fail();
+
+      state.screen = 'result';
+      render();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function nextStepAfterResult() {
+      Sound.tap();
+      if (state.money <= 0) {
+        state.gameoverReason = 'お店の資金が0円になってしまった…（閉店！）';
+        state.screen = 'gameover';
+        Sound.fail();
+        render();
+        return;
+      }
+      if (state.popularity <= 0) {
+        state.gameoverReason = '人気が0になって、お客さんがだれも来なくなってしまった…';
+        state.screen = 'gameover';
+        Sound.fail();
+        render();
+        return;
+      }
+
+      if (state.dayIndex + 1 >= getCurrentShop().days.length) {
+        state.screen = 'ending';
+        Sound.clear();
+        render();
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      } else {
+        state.dayIndex += 1;
+        state.selectedChoice = null;
+        state.lastResult = null;
+        state.screen = 'play_action';
+        Sound.news();
+        render();
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }
+    }
+
+    // =========================================
+    // ヘッダー
+    // =========================================
+    function renderTopBar(showStatus = true) {
+      const soundIcon = Sound.enabled ? '🔊' : '🔇';
+      const shop = getCurrentShop();
+      const totalCollected = state.collectedShikujiri.length;
+
+      if (!showStatus) {
+        return `
+          <div class="flex items-center justify-between mb-3 gap-2">
+            <div class="inline-flex items-center gap-1.5 bg-white border-2 border-[#2D1E17] rounded-full px-3 py-1 text-xs font-black shadow-[0_2px_0_#2D1E17]">
+              <span>👑</span><span>小さな社長チャレンジ</span>
+            </div>
+            <div class="flex items-center gap-1.5">
+              <button onclick="openHowto()" class="pop-btn bg-[#4ECDC4] px-2.5 py-1.5 text-xs gap-1">
+                <span>❓</span><span>ルール</span>
+              </button>
+              <button onclick="openZukan()" class="pop-btn bg-[#FFD166] px-2.5 py-1.5 text-xs gap-1">
+                <span>📖</span><span>図鑑 ${totalCollected}/30</span>
+              </button>
+              <button onclick="toggleSound()" class="pop-btn bg-white w-9 h-9 text-base" aria-label="音オンオフ">${soundIcon}</button>
+            </div>
+          </div>
+        `;
+      }
+
+      const dayData = shop.days[state.dayIndex];
+      const moneyPct = Math.min(100, Math.round((state.money / 35000) * 100));
+      const popColor = state.popularity >= 65 ? '#2EC4B6' : state.popularity >= 30 ? '#FFB703' : '#FF595E';
+      const moneyColor = state.money >= 10000 ? '#52B788' : state.money >= 4000 ? '#FFB703' : '#FF595E';
+
+      return `
+        <div class="mb-3 space-y-2">
+          <div class="flex items-center justify-between gap-2">
+            <div class="inline-flex items-center gap-1.5 bg-[#FFD166] border-2 border-[#2D1E17] rounded-full px-3 py-1 text-xs sm:text-sm font-black shadow-[0_3px_0_#2D1E17]">
+              <span>${shop.emoji}</span>
+              <span>${dayData.day}/5日目</span>
+              <span class="text-[#B54708]">(${dayData.weekday})</span>
+            </div>
+            <div class="flex items-center gap-1.5">
+              <button onclick="openHowto()" class="pop-btn bg-[#4ECDC4] px-2.5 py-1.5 text-xs" title="あそびかた">❓</button>
+              <button onclick="openZukan('${shop.id}')" class="pop-btn bg-white px-2.5 py-1.5 text-xs gap-1" title="しくじり図鑑">
+                <span>📖</span><span>${totalCollected}/30</span>
+              </button>
+              <button onclick="toggleSound()" class="pop-btn bg-white w-9 h-9 text-sm" aria-label="音オンオフ">${soundIcon}</button>
+              <button onclick="goTitle()" class="pop-btn bg-[#FFE5D9] px-2.5 py-1.5 text-xs" title="お店えらびへ">🏠</button>
+            </div>
+          </div>
+
+          <div class="pop-card-sm p-2.5 sm:p-3 grid grid-cols-2 gap-3 bg-white">
+            <div>
+              <div class="flex items-center justify-between text-xs sm:text-sm font-black mb-1">
+                <span class="flex items-center gap-1">💰 お金</span>
+                <span class="tabular-nums text-[#1B7A43]">${state.money.toLocaleString()}円</span>
+              </div>
+              <div class="meter-track">
+                <div class="meter-fill" style="width:${moneyPct}%; background:${moneyColor};"></div>
+              </div>
+            </div>
+            <div>
+              <div class="flex items-center justify-between text-xs sm:text-sm font-black mb-1">
+                <span class="flex items-center gap-1">⭐ 人気</span>
+                <span class="tabular-nums text-[#D97706]">${state.popularity} / 100</span>
+              </div>
+              <div class="meter-track">
+                <div class="meter-fill" style="width:${state.popularity}%; background:${popColor};"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    // =========================================
+    // 各画面
+    // =========================================
+    function renderTitleScreen() {
+      const shopList = Object.values(SHOPS);
+      return `
+        ${renderTopBar(false)}
+        <div class="flex-1 flex flex-col justify-center py-1">
+          <div class="pop-card overflow-hidden animate-pop">
+            <div class="awning-default h-5 w-full"></div>
+            <div class="p-4 sm:p-6 text-center bg-gradient-to-b from-[#FFFDF7] to-[#FFF4D6]">
+              <div class="inline-block bg-[#FF595E] text-white text-xs sm:text-sm font-black px-3.5 py-1 rounded-full border-2 border-[#2D1E17] mb-2 shadow-[0_2px_0_#2D1E17]">
+                👑 5日間チャレンジ・経営ゲーム
+              </div>
+
+              <h1 class="text-2xl sm:text-4xl font-black tracking-tight leading-tight text-[#2D1E17]">
+                小さな社長の<span class="text-[#E63946]">ピンチ脱出！</span>
+              </h1>
+              <p class="text-xs sm:text-sm font-bold text-[#6B5446] mt-1.5">
+                どのお店の社長になる？すきなお店をタップしてオープンしよう！
+              </p>
+
+              <!-- 3業種えらびカード -->
+              <div class="grid grid-cols-3 gap-2.5 sm:gap-3.5 mt-4">
+                ${shopList.map(s => {
+                  const best = state.bestScores[s.id] || 0;
+                  const unlockedCount = Object.keys(s.shikujiri).filter(id => state.collectedShikujiri.includes(id)).length;
+                  return `
+                    <button onclick="startShopGame('${s.id}')" class="shop-card-btn" style="background:${s.accentBg};">
+                      <div class="animate-float">${renderShopSVG(s.id, 62)}</div>
+                      <div class="text-sm sm:text-base font-black leading-tight text-[#2D1E17]">${s.shortName}</div>
+                      <div class="text-[10px] sm:text-xs font-bold text-[#6B5446] leading-tight hidden sm:block">${s.tagline}</div>
+                      <div class="mt-auto pt-1 w-full">
+                        <div class="text-[11px] font-black text-white rounded-full py-1 px-2 border-2 border-[#2D1E17]" style="background:${s.badgeBg};">
+                          オープン！
+                        </div>
+                        <div class="text-[10px] font-black text-[#6B5446] mt-1">
+                          ${best > 0 ? `🏆 ${best.toLocaleString()}点` : `📖 図鑑 ${unlockedCount}/10`}
+                        </div>
+                      </div>
+                    </button>
+                  `;
+                }).join('')}
+              </div>
+
+              <!-- 相棒ポチ紹介 -->
+              <div class="mt-4 flex items-center gap-3 text-left bg-white/95 border-2 border-[#2D1E17] rounded-2xl p-3">
+                ${renderPochiSVG('normal', 64)}
+                <div class="text-xs sm:text-sm font-bold leading-snug">
+                  <div class="text-[#E76F51] font-black mb-0.5">相棒・ポチ秘書</div>
+                  「お金💰と人気⭐のどっちもゼロにせず、月曜〜金曜の5日間を乗り切るんだワン！作戦の『ねらい』まで当たるとボーナスだワン！」
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderBriefingScreen() {
+      const shop = getCurrentShop();
+      return `
+        ${renderTopBar(false)}
+        <div class="flex-1 flex flex-col justify-center py-1">
+          <div class="pop-card overflow-hidden animate-pop">
+            <div class="${shop.awningClass} h-5 w-full"></div>
+            <div class="p-4 sm:p-6 bg-[#FFFDF7] space-y-4">
+              <!-- お店＆社長就任ヘッダー -->
+              <div class="flex items-center gap-3.5 p-3.5 rounded-2xl border-2 border-[#2D1E17]" style="background:${shop.accentBg};">
+                <div class="animate-float shrink-0">${renderShopSVG(shop.id, 70)}</div>
+                <div class="min-w-0">
+                  <div class="inline-block text-[11px] font-black text-white px-2.5 py-0.5 rounded-full border border-[#2D1E17] mb-1" style="background:${shop.badgeBg};">
+                    🎉 社長にしゅうにん！
+                  </div>
+                  <h2 class="text-lg sm:text-2xl font-black leading-tight text-[#2D1E17]">
+                    『${shop.name}』を<br class="sm:hidden">まかせたぞ！
+                  </h2>
+                  <p class="text-xs font-bold text-[#6B5446] mt-0.5">${shop.tagline}</p>
+                </div>
+              </div>
+
+              <!-- スタート条件 -->
+              <div class="grid grid-cols-2 gap-2.5">
+                <div class="pop-card-sm p-2.5 bg-[#E9F9EF] text-center">
+                  <div class="text-[11px] font-black text-[#6B5446]">スタート資金</div>
+                  <div class="text-lg font-black text-[#1B7A43]">💰 10,000円</div>
+                </div>
+                <div class="pop-card-sm p-2.5 bg-[#FFF8E1] text-center">
+                  <div class="text-[11px] font-black text-[#6B5446]">スタート人気</div>
+                  <div class="text-lg font-black text-[#D97706]">⭐ 50 / 100</div>
+                </div>
+              </div>
+
+              <!-- 3ステップルール -->
+              <div class="space-y-2">
+                <div class="text-xs sm:text-sm font-black text-[#2D1E17] flex items-center gap-1.5">
+                  <span>📋</span><span>あそびかた（月ようび〜金ようびの5日間）</span>
+                </div>
+                <div class="bg-[#FFF8E7] border-2 border-[#2D1E17] rounded-2xl p-3 space-y-2 text-xs sm:text-sm font-bold">
+                  <div class="flex items-start gap-2">
+                    <span class="bg-[#FF595E] text-white rounded-full w-5 h-5 flex items-center justify-center text-[11px] font-black shrink-0 mt-0.5">1</span>
+                    <span>毎日とどく<span class="font-black">📢 号外ピンチ</span>を見て、3つの作戦から1つえらぼう！</span>
+                  </div>
+                  <div class="flex items-start gap-2">
+                    <span class="bg-[#FFD166] text-[#2D1E17] border border-[#2D1E17] rounded-full w-5 h-5 flex items-center justify-center text-[11px] font-black shrink-0 mt-0.5">2</span>
+                    <span>つづけて<span class="font-black">「その作戦のねらい」</span>も当てると<span class="text-[#B54708] font-black">👑 名社長ボーナス</span>！</span>
+                  </div>
+                  <div class="flex items-start gap-2">
+                    <span class="bg-[#52B788] text-white rounded-full w-5 h-5 flex items-center justify-center text-[11px] font-black shrink-0 mt-0.5">3</span>
+                    <span><span class="font-black">お金</span>か<span class="font-black">人気</span>が <span class="text-[#D62828] font-black">0</span> になると閉店！5日間生き残ってSランクをめざせ！</span>
+                  </div>
+                </div>
+              </div>
+
+              <!-- スタート＆戻るボタン -->
+              <div class="space-y-2.5 pt-1">
+                <button onclick="beginDayOne()" class="pop-btn bg-[#FFD166] hover:bg-[#FFC43D] text-[#2D1E17] text-lg py-4 w-full gap-2">
+                  <span>🚀</span><span>1日目（月ようび）をスタート！</span>
+                </button>
+                <button onclick="goTitle()" class="w-full py-2 text-xs sm:text-sm font-black text-[#6B5446] hover:text-[#2D1E17] underline">
+                  ← べつのお店をえらびなおす
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderPlayActionScreen() {
+      const shop = getCurrentShop();
+      const dayData = shop.days[state.dayIndex];
+      return `
+        ${renderTopBar(true)}
+        <div class="space-y-3.5 animate-pop flex-1 flex flex-col">
+          <div class="pop-card overflow-hidden">
+            <div class="${shop.awningClass} h-3.5 w-full"></div>
+            <div class="px-4 py-2.5 border-b-[2.5px] border-[#2D1E17] flex flex-wrap items-center justify-between gap-2" style="background:${shop.accentBg};">
+              <span class="news-banner text-xs sm:text-sm">📢 号外ニュース！</span>
+              <span class="text-xs font-black text-[#5C3D2E] bg-white px-2.5 py-0.5 rounded-full border border-[#2D1E17]">${dayData.tag}</span>
+            </div>
+            <div class="p-4 sm:p-5 bg-white">
+              <h2 class="text-lg sm:text-2xl font-black leading-snug text-[#2D1E17]">
+                ${dayData.headline}
+              </h2>
+              <div class="mt-3.5 flex items-center gap-3">
+                ${renderPochiSVG('panic', 70)}
+                <div class="speech-bubble flex-1 text-xs sm:text-sm font-bold leading-relaxed text-[#2D1E17]">
+                  <span class="text-[#E76F51] font-black">ポチ秘書：</span>${dayData.pochiLine}
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="space-y-2.5">
+            <div class="flex items-center gap-2 px-1">
+              <span class="bg-[#2D1E17] text-white text-xs font-black px-2.5 py-0.5 rounded-full">STEP 1</span>
+              <span class="text-sm sm:text-base font-black">${shop.name}社長！どの作戦でいく？</span>
+            </div>
+
+            ${dayData.choices.map(c => `
+              <button onclick="selectAction('${c.id}')" class="choice-btn">
+                <div class="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl bg-[#FFF3D1] border-2 border-[#2D1E17] flex items-center justify-center text-2xl shrink-0">
+                  ${c.icon}
+                </div>
+                <div class="flex-1 min-w-0">
+                  <div class="text-sm sm:text-base font-black leading-snug text-[#2D1E17]">
+                    <span class="inline-block bg-[#FFD166] border border-[#2D1E17] rounded-md px-1.5 text-xs mr-1.5 align-middle">${c.badge}</span>${c.title}
+                  </div>
+                  <div class="text-xs font-bold text-[#6B5446] mt-0.5">${c.sub}</div>
+                </div>
+                <span class="text-lg font-black text-[#A68A76]">▶</span>
+              </button>
+            `).join('')}
+          </div>
+        </div>
+      `;
+    }
+
+    function renderPlayReasonScreen() {
+      const choice = state.selectedChoice;
+      return `
+        ${renderTopBar(true)}
+        <div class="space-y-3.5 animate-pop flex-1 flex flex-col">
+          <div class="pop-card p-4 bg-[#FFFDF7]">
+            <div class="flex items-center justify-between gap-2 mb-2">
+              <span class="text-xs font-black bg-[#4ECDC4] text-[#2D1E17] border-2 border-[#2D1E17] rounded-full px-3 py-0.5">
+                選んだ作戦
+              </span>
+              <button onclick="backToAction()" class="text-xs font-black underline text-[#6B5446] hover:text-[#2D1E17] py-1 px-2">
+                ← 作戦を選びなおす
+              </button>
+            </div>
+            <div class="flex items-center gap-3">
+              <div class="w-12 h-12 rounded-2xl bg-[#FFD166] border-2 border-[#2D1E17] flex items-center justify-center text-2xl shrink-0">
+                ${choice.icon}
+              </div>
+              <div class="text-base sm:text-lg font-black leading-snug">${choice.title}</div>
+            </div>
+          </div>
+
+          <div class="pop-card p-4 sm:p-5 bg-gradient-to-b from-[#FFF8E7] to-[#FFEFC7]">
+            <div class="flex items-center gap-3 mb-4">
+              ${renderPochiSVG('normal', 70)}
+              <div class="speech-bubble flex-1">
+                <div class="inline-block bg-[#FF595E] text-white text-[11px] font-black px-2 py-0.5 rounded-full mb-1">
+                  ⚡ 名社長ボーナスチャンス！
+                </div>
+                <div class="text-sm sm:text-base font-black leading-snug">
+                  ズバリ！その作戦の<span class="text-[#E63946]">「ねらい」</span>はどれだワン？
+                </div>
+                <div class="text-xs font-bold text-[#6B5446] mt-0.5">
+                  作戦もねらいも当たると +2,000円 & 人気+6 ボーナス！
+                </div>
+              </div>
+            </div>
+
+            <div class="space-y-2.5">
+              ${state.shuffledReasons.map((r, idx) => `
+                <button onclick="selectReason(${idx})" class="choice-btn bg-white hover:bg-[#FFF9E6]">
+                  <div class="w-9 h-9 rounded-full bg-[#FF9F1C] text-white border-2 border-[#2D1E17] flex items-center justify-center text-sm font-black shrink-0">
+                    ${idx + 1}
+                  </div>
+                  <div class="text-sm sm:text-base font-black text-[#2D1E17] flex-1">
+                    「${r.text}」
+                  </div>
+                </button>
+              `).join('')}
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderResultScreen() {
+      const shop = getCurrentShop();
+      const res = state.lastResult;
+      const isGreat = res.isGreat;
+      const moneySign = res.moneyDelta >= 0 ? '+' : '';
+      const popSign = res.popDelta >= 0 ? '+' : '';
+      const isLastDay = state.dayIndex + 1 >= shop.days.length;
+      const willGameOver = state.money <= 0 || state.popularity <= 0;
+
+      const headerBg = isGreat ? 'bg-[#52B788]' : 'bg-[#FF595E]';
+      const pochiMood = isGreat ? 'happy' : 'shock';
+      const cardAnim = isGreat ? 'animate-happy' : 'animate-shake';
+      const shikujiriItem = res.choice.shikujiriId ? shop.shikujiri[res.choice.shikujiriId] : null;
+
+      const confettiHTML = isGreat ? Array.from({ length: 14 }).map((_, i) => {
+        const colors = ['#FFD166', '#FF595E', '#4ECDC4', '#8338EC', '#FF9F1C'];
+        const left = 5 + (i * 7) % 90;
+        const delay = (i * 0.06).toFixed(2);
+        return `<div class="confetti-piece" style="left:${left}%; top:10px; background:${colors[i % colors.length]}; animation-delay:${delay}s;"></div>`;
+      }).join('') : '';
+
+      return `
+        ${renderTopBar(true)}
+        <div class="space-y-3.5 flex-1 flex flex-col">
+          <div class="pop-card overflow-hidden relative ${cardAnim}">
+            ${confettiHTML}
+            <div class="${headerBg} text-white px-4 py-3 border-b-[3px] border-[#2D1E17] flex items-center justify-between">
+              <div class="flex items-center gap-2">
+                <span class="text-2xl">${isGreat ? '🎉' : '💥'}</span>
+                <span class="text-base sm:text-xl font-black tracking-tight">${res.choice.resultTitle}</span>
+              </div>
+              <span class="text-xs font-black bg-black/20 px-2.5 py-1 rounded-full shrink-0">
+                ${isGreat ? '大成功！' : 'しくじり…'}
+              </span>
+            </div>
+
+            <div class="p-4 sm:p-5 bg-white space-y-4">
+              ${res.bonusTriggered ? `
+                <div class="bg-gradient-to-r from-[#FFD166] via-[#FFE699] to-[#FFD166] border-[2.5px] border-[#2D1E17] rounded-2xl p-3 flex items-center gap-3 shadow-[0_3px_0_#2D1E17]">
+                  <span class="text-3xl">👑</span>
+                  <div>
+                    <div class="text-sm sm:text-base font-black text-[#B54708]">名社長ボーナス発動！！</div>
+                    <div class="text-xs font-bold text-[#2D1E17]">作戦も「ねらい」も完璧に読み切った！（お金+2,000円・人気+6）</div>
+                  </div>
+                </div>
+              ` : isGreat && !res.isLogical ? `
+                <div class="bg-[#FFF8E7] border-2 border-[#2D1E17] rounded-xl p-2.5 text-xs font-bold text-[#6B5446]">
+                  💡 作戦は大成功！でも「ねらい」はちょっぴりズレてたみたい。次はボーナスもねらおう！
+                </div>
+              ` : !isGreat && res.isLogical ? `
+                <div class="bg-[#EEF7FF] border-2 border-[#2D1E17] rounded-xl p-2.5 text-xs font-bold text-[#1D3557]">
+                  🧠 考え方のスジは通っていたけど、お店の結果はピンチになっちゃった！
+                </div>
+              ` : ''}
+
+              <div class="grid grid-cols-2 gap-3">
+                <div class="pop-card-sm p-3 text-center ${res.moneyDelta >= 0 ? 'bg-[#E9F9EF]' : 'bg-[#FFF0F0]'}">
+                  <div class="text-xs font-black text-[#6B5446]">💰 お金の変化</div>
+                  <div class="text-xl sm:text-2xl font-black tabular-nums mt-0.5 ${res.moneyDelta >= 0 ? 'text-[#1B7A43]' : 'text-[#D62828]'}">
+                    ${moneySign}${res.moneyDelta.toLocaleString()}円
+                  </div>
+                </div>
+                <div class="pop-card-sm p-3 text-center ${res.popDelta >= 0 ? 'bg-[#FFF8E1]' : 'bg-[#FFF0F0]'}">
+                  <div class="text-xs font-black text-[#6B5446]">⭐ 人気の変化</div>
+                  <div class="text-xl sm:text-2xl font-black tabular-nums mt-0.5 ${res.popDelta >= 0 ? 'text-[#D97706]' : 'text-[#D62828]'}">
+                    ${popSign}${res.popDelta}
+                  </div>
+                </div>
+              </div>
+
+              <div class="flex items-center gap-3">
+                ${renderPochiSVG(pochiMood, 74)}
+                <div class="speech-bubble flex-1 text-xs sm:text-sm font-bold leading-relaxed">
+                  ${res.choice.pochiComment}
+                </div>
+              </div>
+
+              <div class="bg-[#FFF4D2] border-2 border-[#2D1E17] rounded-2xl p-3 flex items-start gap-2.5">
+                <span class="text-xl shrink-0">📝</span>
+                <div class="text-xs sm:text-sm font-black text-[#2D1E17] leading-snug">
+                  <span class="text-[#B54708]">社長のひみつメモ：</span>${res.choice.lesson}
+                </div>
+              </div>
+
+              ${shikujiriItem ? `
+                <div class="bg-[#FFE5EC] border-2 border-[#2D1E17] rounded-2xl p-3 flex items-center justify-between gap-2">
+                  <div class="flex items-center gap-2.5">
+                    <span class="text-2xl">${shikujiriItem.icon}</span>
+                    <div>
+                      <div class="text-xs font-black text-[#C9184A]">
+                        ${res.isNewShikujiri ? '🆕 しくじり図鑑に新しく登録！' : '📖 しくじり図鑑（ゲット済み）'}
+                      </div>
+                      <div class="text-sm font-black">${shikujiriItem.title}</div>
+                    </div>
+                  </div>
+                  <button onclick="openZukan('${shop.id}')" class="pop-btn bg-white px-3 py-1.5 text-xs shrink-0">見る</button>
+                </div>
+              ` : ''}
+            </div>
+          </div>
+
+          <button onclick="nextStepAfterResult()" class="pop-btn bg-[#FFD166] hover:bg-[#FFC43D] text-[#2D1E17] text-lg py-4 w-full gap-2">
+            ${willGameOver
+              ? '<span>😱</span><span>結果を見る…</span>'
+              : isLastDay
+                ? '<span>🏆</span><span>5日間の決算発表へ！</span>'
+                : `<span>▶</span><span>${state.dayIndex + 2}日目へすすむ！</span>`
+            }
+          </button>
+        </div>
+      `;
+    }
+
+    function renderEndingScreen() {
+      const shop = getCurrentShop();
+      const totalScore = state.money + state.popularity * 200;
+      const isNewRecord = saveBestScore(shop.id, totalScore);
+
+      let rank = 'C';
+      let title = shop.rankCTitle;
+      let badgeColor = '#8ECAE6';
+      let comment = '5日間よくがんばったワン！次は「大成功」と「名社長ボーナス」をもっとねらってみよう！';
+
+      if (totalScore >= 52000 && state.greatCount >= 4) {
+        rank = 'S'; title = shop.rankSTitle; badgeColor = '#FFD166';
+        comment = `す、すごすぎるワン！！${shop.name}を大成功にみちびいた、まさに天才小学生社長だワン！！`;
+      } else if (totalScore >= 38000) {
+        rank = 'A'; title = shop.rankATitle; badgeColor = '#52B788';
+        comment = 'おみごとだワン！お客さんからも大信頼される、立派な名社長になったよ！';
+      } else if (totalScore >= 24000) {
+        rank = 'B'; title = shop.rankBTitle; badgeColor = '#FFB703';
+        comment = '5日間しっかりお店を守り抜いたワン！あと少しでカリスマ社長だワン！';
+      }
+
+      return `
+        ${renderTopBar(false)}
+        <div class="flex-1 flex flex-col justify-center py-2">
+          <div class="pop-card overflow-hidden animate-pop">
+            <div class="bg-[#FFD166] px-5 py-4 border-b-[3px] border-[#2D1E17] text-center">
+              <div class="text-xs sm:text-sm font-black text-[#B54708]">🎊 ${shop.emoji} ${shop.name} 5日間クリア！ 🎊</div>
+              <h2 class="text-2xl sm:text-3xl font-black mt-1">${title}</h2>
+            </div>
+
+            <div class="p-5 sm:p-6 bg-[#FFFDF7] space-y-5 text-center">
+              <div class="flex items-center justify-center gap-5">
+                <div class="w-24 h-24 rounded-full border-4 border-[#2D1E17] flex flex-col items-center justify-center shadow-[0_5px_0_#2D1E17]" style="background:${badgeColor};">
+                  <span class="text-xs font-black">ランク</span>
+                  <span class="text-5xl font-black leading-none">${rank}</span>
+                </div>
+                ${renderPochiSVG('happy', 90)}
+              </div>
+
+              ${isNewRecord ? `
+                <div class="inline-block bg-[#FF595E] text-white text-xs font-black px-3.5 py-1 rounded-full border-2 border-[#2D1E17]">
+                  ✨ NEW RECORD！ハイスコア更新！ ✨
+                </div>
+              ` : ''}
+
+              <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                <div class="pop-card-sm p-2.5 bg-white">
+                  <div class="text-[11px] font-black text-[#6B5446]">💰 のこりお金</div>
+                  <div class="text-base sm:text-lg font-black text-[#1B7A43] tabular-nums">${state.money.toLocaleString()}円</div>
+                </div>
+                <div class="pop-card-sm p-2.5 bg-white">
+                  <div class="text-[11px] font-black text-[#6B5446]">⭐ 最終人気</div>
+                  <div class="text-base sm:text-lg font-black text-[#D97706] tabular-nums">${state.popularity} / 100</div>
+                </div>
+                <div class="pop-card-sm p-2.5 bg-white">
+                  <div class="text-[11px] font-black text-[#6B5446]">👑 名社長ボーナス</div>
+                  <div class="text-base sm:text-lg font-black text-[#B54708] tabular-nums">${state.bonusCount} 回</div>
+                </div>
+                <div class="pop-card-sm p-2.5 bg-white">
+                  <div class="text-[11px] font-black text-[#6B5446]">🏆 総合スコア</div>
+                  <div class="text-base sm:text-lg font-black text-[#E63946] tabular-nums">${totalScore.toLocaleString()}点</div>
+                </div>
+              </div>
+
+              <div class="bg-[#FFF4D2] border-2 border-[#2D1E17] rounded-2xl p-3.5 text-sm font-bold text-left">
+                <span class="text-[#E76F51] font-black">ポチ秘書：</span>${comment}
+              </div>
+
+              <div class="flex flex-col sm:flex-row gap-3">
+                <button onclick="startShopGame('${shop.id}', true)" class="pop-btn bg-[#FFD166] text-[#2D1E17] text-base sm:text-lg py-3.5 flex-1 gap-2">
+                  <span>🔄</span><span>もう1回このお店で！</span>
+                </button>
+                <button onclick="goTitle()" class="pop-btn bg-[#4ECDC4] text-[#2D1E17] text-base py-3.5 px-5 gap-1.5">
+                  <span>🏪</span><span>べつのお店へ</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderGameOverScreen() {
+      const shop = getCurrentShop();
+      return `
+        ${renderTopBar(false)}
+        <div class="flex-1 flex flex-col justify-center py-2">
+          <div class="pop-card overflow-hidden animate-shake">
+            <div class="bg-[#FF595E] text-white px-5 py-4 border-b-[3px] border-[#2D1E17] text-center">
+              <div class="text-xs font-black">😱 ${shop.name} ピンチで閉店…</div>
+              <h2 class="text-2xl sm:text-3xl font-black mt-1">ゲームオーバー！</h2>
+            </div>
+            <div class="p-5 sm:p-6 bg-[#FFFDF7] text-center space-y-4">
+              <div class="flex justify-center">${renderPochiSVG('shock', 94)}</div>
+              <p class="text-base sm:text-lg font-black text-[#2D1E17]">${state.gameoverReason}</p>
+              <div class="bg-[#FFF4D2] border-2 border-[#2D1E17] rounded-2xl p-3.5 text-sm font-bold">
+                <span class="text-[#E76F51] font-black">ポチ秘書：</span>ドンマイだワン！失敗から学ぶのが名社長の第一歩だワン！もう1回リベンジしよう！
+              </div>
+              <div class="flex flex-col sm:flex-row gap-3">
+                <button onclick="startShopGame('${shop.id}', true)" class="pop-btn bg-[#FFD166] text-[#2D1E17] text-lg py-3.5 flex-1 gap-2">
+                  <span>🔥</span><span>リベンジする！</span>
+                </button>
+                <button onclick="goTitle()" class="pop-btn bg-[#4ECDC4] text-[#2D1E17] text-base py-3.5 px-5 gap-1.5">
+                  <span>🏪</span><span>べつのお店へ</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    // =========================================
+    // しくじり図鑑モーダル（業種別タブ対応・全30種）
+    // =========================================
+    function openZukan(shopId) {
+      Sound.tap();
+      if (shopId && SHOPS[shopId]) state.zukanTabShopId = shopId;
+      renderZukanContent();
+      const modal = document.getElementById('zukan-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function switchZukanTab(shopId) {
+      Sound.tap();
+      state.zukanTabShopId = shopId;
+      renderZukanContent();
+    }
+
+    function renderZukanContent() {
+      const tabsEl = document.getElementById('zukan-tabs');
+      const listEl = document.getElementById('zukan-list');
+      const countEl = document.getElementById('zukan-count');
+      const totalEl = document.getElementById('zukan-total');
+
+      tabsEl.innerHTML = Object.values(SHOPS).map(s => {
+        const active = s.id === state.zukanTabShopId;
+        return `
+          <button onclick="switchZukanTab('${s.id}')" class="py-2 px-2 rounded-xl border-2 border-[#2D1E17] text-xs sm:text-sm font-black transition ${active ? 'bg-[#2D1E17] text-white shadow-none' : 'bg-white text-[#2D1E17] shadow-[0_2px_0_#2D1E17]'}">
+            ${s.emoji} ${s.shortName}
+          </button>
+        `;
+      }).join('');
+
+      const activeShop = SHOPS[state.zukanTabShopId];
+      const items = Object.values(activeShop.shikujiri);
+      const unlockedInTab = items.filter(i => state.collectedShikujiri.includes(i.id)).length;
+      countEl.textContent = `${unlockedInTab} / ${items.length}`;
+      totalEl.textContent = `${state.collectedShikujiri.length} / 30`;
+
+      listEl.innerHTML = items.map((item, idx) => {
+        const unlocked = state.collectedShikujiri.includes(item.id);
+        if (unlocked) {
+          return `
+            <div class="pop-card-sm p-3 bg-white flex items-start gap-3">
+              <div class="w-11 h-11 rounded-xl bg-[#FFE5EC] border-2 border-[#2D1E17] flex items-center justify-center text-2xl shrink-0">
+                ${item.icon}
+              </div>
+              <div class="flex-1 min-w-0">
+                <div class="text-xs font-black text-[#E63946]">${activeShop.shortName} No.${String(idx + 1).padStart(2, '0')}</div>
+                <div class="text-sm sm:text-base font-black text-[#2D1E17]">${item.title}</div>
+                <div class="text-xs font-bold text-[#6B5446] mt-0.5 leading-snug">${item.desc}</div>
+              </div>
+            </div>
+          `;
+        }
+        return `
+          <div class="border-2 border-dashed border-[#BFA893] rounded-2xl p-3 bg-[#F7EFE2] flex items-center gap-3 opacity-80">
+            <div class="w-11 h-11 rounded-xl bg-[#E6DAC6] border-2 border-[#BFA893] flex items-center justify-center text-xl font-black text-[#8C7A6B] shrink-0">？</div>
+            <div>
+              <div class="text-xs font-black text-[#8C7A6B]">${activeShop.shortName} No.${String(idx + 1).padStart(2, '0')}</div>
+              <div class="text-sm font-black text-[#8C7A6B]">まだ見つけていないしくじり</div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function closeZukan() {
+      Sound.tap();
+      const modal = document.getElementById('zukan-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function openHowto() {
+      Sound.tap();
+      const modal = document.getElementById('howto-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeHowto() {
+      Sound.tap();
+      const modal = document.getElementById('howto-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function toggleSound() {
+      Sound.enabled = !Sound.enabled;
+      if (Sound.enabled) Sound.tap();
+      render();
+    }
+
+    function goTitle() {
+      Sound.tap();
+      state.screen = 'title';
+      state.currentShopId = null;
+      applyBodyTheme(null);
+      render();
+    }
+
+    function render() {
+      const app = document.getElementById('app');
+      if (state.screen === 'title') app.innerHTML = renderTitleScreen();
+      else if (state.screen === 'briefing') app.innerHTML = renderBriefingScreen();
+      else if (state.screen === 'play_action') app.innerHTML = renderPlayActionScreen();
+      else if (state.screen === 'play_reason') app.innerHTML = renderPlayReasonScreen();
+      else if (state.screen === 'result') app.innerHTML = renderResultScreen();
+      else if (state.screen === 'ending') app.innerHTML = renderEndingScreen();
+      else if (state.screen === 'gameover') app.innerHTML = renderGameOverScreen();
+    }
+
+    document.getElementById('close-zukan-btn').addEventListener('click', closeZukan);
+    document.getElementById('close-zukan-btn-bottom').addEventListener('click', closeZukan);
+    document.getElementById('zukan-modal').addEventListener('click', (e) => {
+      if (e.target.id === 'zukan-modal') closeZukan();
+    });
+
+    document.getElementById('close-howto-btn').addEventListener('click', closeHowto);
+    document.getElementById('close-howto-btn-bottom').addEventListener('click', closeHowto);
+    document.getElementById('howto-modal').addEventListener('click', (e) => {
+      if (e.target.id === 'howto-modal') closeHowto();
+    });
+
+    render();
+  </script>
+</body>
+</html>

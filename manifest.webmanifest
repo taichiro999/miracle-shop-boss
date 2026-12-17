@@ -1,0 +1,21 @@
+{
+  "name": "小さな社長のピンチ脱出！",
+  "short_name": "小さな社長",
+  "description": "ラーメン屋・パン屋・珈琲屋さんの社長になって5日間のピンチを乗り切るミニ経済ゲーム",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#FFF8E7",
+  "theme_color": "#FFD166",
+  "icons": [
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}
