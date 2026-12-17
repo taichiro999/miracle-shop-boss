@@ -348,6 +348,13 @@
     </div>
   </div>
 
+  <!-- アンロック通知／ロック中アラートモーダル -->
+  <div id="alert-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/55 backdrop-blur-[2px]">
+    <div id="alert-modal-card" class="pop-card w-full max-w-md overflow-hidden animate-pop bg-[#FFFDF7]">
+      <!-- 動的コンテンツ -->
+    </div>
+  </div>
+
   <script>
     // =========================================
     // サウンドエンジン (Web Audio API)
@@ -1278,9 +1285,11 @@
     // =========================================
     const STORAGE_KEY = 'miracle_shops_shikujiri_v2';
     const BEST_KEY = 'miracle_shops_best_v2';
+    const CLEARED_KEY = 'miracle_shops_cleared_v1';
+    const SHOP_ORDER = ['ramen', 'bakery', 'cafe'];
 
     const state = {
-      screen: 'title', // 'title' | 'play_action' | 'play_reason' | 'result' | 'ending' | 'gameover'
+      screen: 'title', // 'title' | 'briefing' | 'play_action' | 'play_reason' | 'result' | 'ending' | 'gameover'
       currentShopId: null,
       zukanTabShopId: 'ramen',
       dayIndex: 0,
@@ -1293,8 +1302,56 @@
       greatCount: 0,
       collectedShikujiri: loadShikujiri(),
       bestScores: loadBestScores(),
+      clearedShops: loadClearedShops(),
+      newlyUnlockedShopId: null,
       gameoverReason: ''
     };
+
+    function loadClearedShops() {
+      try {
+        const raw = localStorage.getItem(CLEARED_KEY);
+        return raw ? JSON.parse(raw) : [];
+      } catch { return []; }
+    }
+
+    function saveClearedShops() {
+      try { localStorage.setItem(CLEARED_KEY, JSON.stringify(state.clearedShops)); } catch {}
+    }
+
+    function isShopUnlocked(shopId) {
+      const idx = SHOP_ORDER.indexOf(shopId);
+      if (idx <= 0) return true; // ステージ1（ラーメン屋）は最初からオープン
+      const prevShopId = SHOP_ORDER[idx - 1];
+      return state.clearedShops.includes(prevShopId);
+    }
+
+    function getPrereqShop(shopId) {
+      const idx = SHOP_ORDER.indexOf(shopId);
+      if (idx <= 0) return null;
+      return SHOPS[SHOP_ORDER[idx - 1]];
+    }
+
+    function getNextShopId(shopId) {
+      const idx = SHOP_ORDER.indexOf(shopId);
+      if (idx < 0 || idx + 1 >= SHOP_ORDER.length) return null;
+      return SHOP_ORDER[idx + 1];
+    }
+
+    function markShopCleared(shopId) {
+      const wasCleared = state.clearedShops.includes(shopId);
+      if (!wasCleared) {
+        state.clearedShops.push(shopId);
+        saveClearedShops();
+      }
+      const nextId = getNextShopId(shopId);
+      if (!wasCleared && nextId) {
+        return { newlyUnlocked: nextId, grandClear: false };
+      }
+      if (!wasCleared && !nextId && SHOP_ORDER.every(id => state.clearedShops.includes(id))) {
+        return { newlyUnlocked: null, grandClear: true };
+      }
+      return { newlyUnlocked: null, grandClear: false };
+    }
 
     function loadShikujiri() {
       try {
@@ -1342,6 +1399,10 @@
     }
 
     function startShopGame(shopId, skipBriefing = false) {
+      if (!isShopUnlocked(shopId)) {
+        showLockedAlert(shopId);
+        return;
+      }
       Sound.tap();
       state.currentShopId = shopId;
       state.zukanTabShopId = shopId;
@@ -1352,6 +1413,7 @@
       state.lastResult = null;
       state.bonusCount = 0;
       state.greatCount = 0;
+      state.newlyUnlockedShopId = null;
       state.gameoverReason = '';
       applyBodyTheme(shopId);
       if (skipBriefing) {
@@ -1447,10 +1509,17 @@
       }
 
       if (state.dayIndex + 1 >= getCurrentShop().days.length) {
+        const unlockInfo = markShopCleared(state.currentShopId);
+        state.newlyUnlockedShopId = unlockInfo.newlyUnlocked;
         state.screen = 'ending';
         Sound.clear();
         render();
         window.scrollTo({ top: 0, behavior: 'smooth' });
+        if (unlockInfo.newlyUnlocked) {
+          setTimeout(() => showUnlockAlert(unlockInfo.newlyUnlocked), 320);
+        } else if (unlockInfo.grandClear) {
+          setTimeout(() => showGrandClearAlert(), 320);
+        }
       } else {
         state.dayIndex += 1;
         state.selectedChoice = null;
@@ -1508,7 +1577,7 @@
                 <span>📖</span><span>${totalCollected}/30</span>
               </button>
               <button onclick="toggleSound()" class="pop-btn bg-white w-9 h-9 text-sm" aria-label="音オンオフ">${soundIcon}</button>
-              <button onclick="goTitle()" class="pop-btn bg-[#FFE5D9] px-2.5 py-1.5 text-xs" title="お店えらびへ">🏠</button>
+              <button onclick="confirmGoTitle()" class="pop-btn bg-[#FFE5D9] px-2.5 py-1.5 text-xs" title="お店えらびへ">🏠</button>
             </div>
           </div>
 
@@ -1540,7 +1609,10 @@
     // 各画面
     // =========================================
     function renderTitleScreen() {
-      const shopList = Object.values(SHOPS);
+      const shopList = SHOP_ORDER.map(id => SHOPS[id]);
+      const clearedCount = state.clearedShops.length;
+      const allCleared = SHOP_ORDER.every(id => state.clearedShops.includes(id));
+
       return `
         ${renderTopBar(false)}
         <div class="flex-1 flex flex-col justify-center py-1">
@@ -1548,32 +1620,72 @@
             <div class="awning-default h-5 w-full"></div>
             <div class="p-4 sm:p-6 text-center bg-gradient-to-b from-[#FFFDF7] to-[#FFF4D6]">
               <div class="inline-block bg-[#FF595E] text-white text-xs sm:text-sm font-black px-3.5 py-1 rounded-full border-2 border-[#2D1E17] mb-2 shadow-[0_2px_0_#2D1E17]">
-                👑 5日間チャレンジ・経営ゲーム
+                👑 5日間チャレンジ・全3ステージ
               </div>
 
               <h1 class="text-2xl sm:text-4xl font-black tracking-tight leading-tight text-[#2D1E17]">
                 小さな社長の<span class="text-[#E63946]">ピンチ脱出！</span>
               </h1>
               <p class="text-xs sm:text-sm font-bold text-[#6B5446] mt-1.5">
-                どのお店の社長になる？すきなお店をタップしてオープンしよう！
+                1つのお店を5日間クリアすると、つぎのお店がアンロックされるぞ！
               </p>
 
-              <!-- 3業種えらびカード -->
+              ${allCleared ? `
+                <div class="mt-3 bg-gradient-to-r from-[#FFD166] via-[#FFE699] to-[#FFD166] border-2 border-[#2D1E17] rounded-2xl px-3.5 py-2 inline-flex items-center gap-2 shadow-[0_3px_0_#2D1E17]">
+                  <span class="text-xl">🏆</span>
+                  <span class="text-xs sm:text-sm font-black text-[#B54708]">全3店舗 制覇！伝説の商店街グループ会長！</span>
+                </div>
+              ` : `
+                <div class="mt-2.5 inline-flex items-center gap-1.5 bg-white border-2 border-[#2D1E17] rounded-full px-3 py-1 text-xs font-black">
+                  <span>クリア進捗：</span>
+                  <span class="text-[#E63946]">${clearedCount} / 3 店舗</span>
+                </div>
+              `}
+
+              <!-- 3業種ステージカード -->
               <div class="grid grid-cols-3 gap-2.5 sm:gap-3.5 mt-4">
-                ${shopList.map(s => {
+                ${shopList.map((s, idx) => {
+                  const unlocked = isShopUnlocked(s.id);
+                  const cleared = state.clearedShops.includes(s.id);
                   const best = state.bestScores[s.id] || 0;
-                  const unlockedCount = Object.keys(s.shikujiri).filter(id => state.collectedShikujiri.includes(id)).length;
+                  const prereq = getPrereqShop(s.id);
+
+                  if (!unlocked) {
+                    return `
+                      <button onclick="showLockedAlert('${s.id}')" class="shop-card-btn relative opacity-90" style="background:#EAE4DC; border-color:#7A6A5E; box-shadow:0 4px 0 #7A6A5E;">
+                        <div class="text-[10px] font-black bg-[#7A6A5E] text-white px-2 py-0.5 rounded-full">STAGE ${idx + 1}</div>
+                        <div class="relative my-0.5">
+                          <div class="opacity-35 grayscale">${renderShopSVG(s.id, 58)}</div>
+                          <div class="absolute inset-0 flex items-center justify-center text-3xl">🔒</div>
+                        </div>
+                        <div class="text-sm sm:text-base font-black leading-tight text-[#5C4E45]">${s.shortName}</div>
+                        <div class="mt-auto pt-1 w-full">
+                          <div class="text-[10px] sm:text-[11px] font-black text-white rounded-full py-1 px-1.5 bg-[#7A6A5E]">
+                            🔒 ロック中
+                          </div>
+                          <div class="text-[10px] font-bold text-[#6B5446] mt-1 leading-tight">
+                            ${prereq ? `${prereq.shortName}クリアで解放` : ''}
+                          </div>
+                        </div>
+                      </button>
+                    `;
+                  }
+
                   return `
-                    <button onclick="startShopGame('${s.id}')" class="shop-card-btn" style="background:${s.accentBg};">
-                      <div class="animate-float">${renderShopSVG(s.id, 62)}</div>
+                    <button onclick="startShopGame('${s.id}')" class="shop-card-btn relative" style="background:${s.accentBg};">
+                      <div class="flex items-center justify-center gap-1">
+                        <span class="text-[10px] font-black bg-[#2D1E17] text-white px-2 py-0.5 rounded-full">STAGE ${idx + 1}</span>
+                        ${cleared ? `<span class="text-[10px] font-black bg-[#52B788] text-white px-1.5 py-0.5 rounded-full border border-[#2D1E17]">済</span>` : ''}
+                      </div>
+                      <div class="animate-float my-0.5">${renderShopSVG(s.id, 60)}</div>
                       <div class="text-sm sm:text-base font-black leading-tight text-[#2D1E17]">${s.shortName}</div>
                       <div class="text-[10px] sm:text-xs font-bold text-[#6B5446] leading-tight hidden sm:block">${s.tagline}</div>
                       <div class="mt-auto pt-1 w-full">
                         <div class="text-[11px] font-black text-white rounded-full py-1 px-2 border-2 border-[#2D1E17]" style="background:${s.badgeBg};">
-                          オープン！
+                          ${cleared ? 'もう1回！' : 'オープン！'}
                         </div>
                         <div class="text-[10px] font-black text-[#6B5446] mt-1">
-                          ${best > 0 ? `🏆 ${best.toLocaleString()}点` : `📖 図鑑 ${unlockedCount}/10`}
+                          ${best > 0 ? `🏆 ${best.toLocaleString()}点` : '✨ 挑戦できるよ！'}
                         </div>
                       </div>
                     </button>
@@ -1586,7 +1698,7 @@
                 ${renderPochiSVG('normal', 64)}
                 <div class="text-xs sm:text-sm font-bold leading-snug">
                   <div class="text-[#E76F51] font-black mb-0.5">相棒・ポチ秘書</div>
-                  「お金💰と人気⭐のどっちもゼロにせず、月曜〜金曜の5日間を乗り切るんだワン！作戦の『ねらい』まで当たるとボーナスだワン！」
+                  「まずは<span class="text-[#E63946] font-black">ラーメン屋</span>からスタートだワン！5日間クリアするたびに新しいお店がアンロックされるよ！」
                 </div>
               </div>
             </div>
@@ -1951,14 +2063,37 @@
                 <span class="text-[#E76F51] font-black">ポチ秘書：</span>${comment}
               </div>
 
-              <div class="flex flex-col sm:flex-row gap-3">
-                <button onclick="startShopGame('${shop.id}', true)" class="pop-btn bg-[#FFD166] text-[#2D1E17] text-base sm:text-lg py-3.5 flex-1 gap-2">
-                  <span>🔄</span><span>もう1回このお店で！</span>
-                </button>
-                <button onclick="goTitle()" class="pop-btn bg-[#4ECDC4] text-[#2D1E17] text-base py-3.5 px-5 gap-1.5">
-                  <span>🏪</span><span>べつのお店へ</span>
-                </button>
-              </div>
+              ${(() => {
+                const nextId = getNextShopId(shop.id);
+                const nextShop = nextId ? SHOPS[nextId] : null;
+                if (nextShop) {
+                  return `
+                    <div class="space-y-2.5">
+                      <button onclick="startShopGame('${nextShop.id}')" class="pop-btn bg-[#52B788] text-white text-base sm:text-lg py-4 w-full gap-2">
+                        <span>🔓</span><span>つぎのステージ「${nextShop.emoji} ${nextShop.shortName}」へ！</span>
+                      </button>
+                      <div class="flex flex-col sm:flex-row gap-2.5">
+                        <button onclick="startShopGame('${shop.id}', true)" class="pop-btn bg-[#FFD166] text-[#2D1E17] text-sm sm:text-base py-3 flex-1 gap-1.5">
+                          <span>🔄</span><span>もう1回このお店で！</span>
+                        </button>
+                        <button onclick="goTitle()" class="pop-btn bg-[#4ECDC4] text-[#2D1E17] text-sm sm:text-base py-3 px-5 gap-1.5">
+                          <span>🏠</span><span>ステージ選択へ</span>
+                        </button>
+                      </div>
+                    </div>
+                  `;
+                }
+                return `
+                  <div class="flex flex-col sm:flex-row gap-3">
+                    <button onclick="startShopGame('${shop.id}', true)" class="pop-btn bg-[#FFD166] text-[#2D1E17] text-base sm:text-lg py-3.5 flex-1 gap-2">
+                      <span>🔄</span><span>もう1回このお店で！</span>
+                    </button>
+                    <button onclick="goTitle()" class="pop-btn bg-[#4ECDC4] text-[#2D1E17] text-base py-3.5 px-5 gap-1.5">
+                      <span>🏠</span><span>ステージ選択へ</span>
+                    </button>
+                  </div>
+                `;
+              })()}
             </div>
           </div>
         </div>
@@ -2083,6 +2218,133 @@
       modal.classList.remove('flex');
     }
 
+    // =========================================
+    // アラートモーダル（ロック中・アンロック祝福・全制覇・途中離脱確認）
+    // =========================================
+    function openAlertModal(html) {
+      const modal = document.getElementById('alert-modal');
+      const card = document.getElementById('alert-modal-card');
+      card.innerHTML = html;
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeAlertModal() {
+      Sound.tap();
+      const modal = document.getElementById('alert-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function showLockedAlert(shopId) {
+      Sound.fail();
+      const target = SHOPS[shopId];
+      const prereq = getPrereqShop(shopId);
+      openAlertModal(`
+        <div class="bg-[#7A6A5E] text-white px-5 py-3.5 border-b-[3px] border-[#2D1E17] flex items-center justify-between">
+          <div class="flex items-center gap-2">
+            <span class="text-2xl">🔒</span>
+            <h3 class="text-lg font-black">まだロック中だワン！</h3>
+          </div>
+          <button onclick="closeAlertModal()" class="pop-btn bg-white text-[#2D1E17] w-8 h-8 rounded-full text-sm">✕</button>
+        </div>
+        <div class="p-5 text-center space-y-4">
+          <div class="flex items-center justify-center gap-4">
+            ${renderPochiSVG('normal', 78)}
+            <div class="text-5xl">🔒</div>
+          </div>
+          <p class="text-sm sm:text-base font-black leading-relaxed text-[#2D1E17]">
+            「${target.emoji} ${target.shortName}」はまだオープンできないよ！<br>
+            まずは <span class="text-[#E63946] underline decoration-2">${prereq.emoji} ${prereq.shortName}</span> を5日間クリアしてアンロックしよう！
+          </p>
+          <button onclick="closeAlertModal()" class="pop-btn bg-[#FFD166] text-[#2D1E17] py-3 w-full text-base">
+            わかった！
+          </button>
+        </div>
+      `);
+    }
+
+    function showUnlockAlert(nextShopId) {
+      Sound.bonus();
+      const nextShop = SHOPS[nextShopId];
+      const stageNum = SHOP_ORDER.indexOf(nextShopId) + 1;
+      openAlertModal(`
+        <div class="bg-[#52B788] text-white px-5 py-3.5 border-b-[3px] border-[#2D1E17] text-center">
+          <div class="text-xs font-black tracking-wider">✨ NEW STAGE UNLOCKED! ✨</div>
+          <h3 class="text-xl font-black mt-0.5">🔓 新しいお店がアンロック！</h3>
+        </div>
+        <div class="p-5 text-center space-y-4 bg-gradient-to-b from-[#FFFDF7] to-[#E9F9EF]">
+          <div class="flex items-center justify-center gap-4">
+            <div class="animate-float">${renderShopSVG(nextShop.id, 84)}</div>
+            ${renderPochiSVG('happy', 84)}
+          </div>
+          <div class="pop-card-sm p-3 bg-white">
+            <div class="text-xs font-black text-[#52B788]">STAGE ${stageNum} かいほう！</div>
+            <div class="text-xl font-black text-[#2D1E17] mt-0.5">${nextShop.emoji} ${nextShop.name}</div>
+            <div class="text-xs font-bold text-[#6B5446] mt-0.5">${nextShop.tagline}</div>
+          </div>
+          <p class="text-xs sm:text-sm font-bold text-[#2D1E17]">
+            ポチ秘書：「おめでとう社長！つぎは <span class="font-black text-[#1B7A43]">${nextShop.shortName}</span> にもチャレンジできるようになったワン！」
+          </p>
+          <div class="space-y-2">
+            <button onclick="closeAlertModal(); startShopGame('${nextShop.id}')" class="pop-btn bg-[#FFD166] text-[#2D1E17] py-3.5 w-full text-base gap-1.5">
+              <span>🚀</span><span>さっそく ${nextShop.shortName} へ！</span>
+            </button>
+            <button onclick="closeAlertModal()" class="pop-btn bg-white text-[#2D1E17] py-2.5 w-full text-sm">
+              まずは決算を見る
+            </button>
+          </div>
+        </div>
+      `);
+    }
+
+    function showGrandClearAlert() {
+      Sound.bonus();
+      openAlertModal(`
+        <div class="bg-[#FFD166] text-[#2D1E17] px-5 py-4 border-b-[3px] border-[#2D1E17] text-center">
+          <div class="text-xs font-black text-[#B54708]">🏆 ALL STAGES CLEAR! 🏆</div>
+          <h3 class="text-xl sm:text-2xl font-black mt-0.5">全3店舗 制覇おめでとう！！</h3>
+        </div>
+        <div class="p-5 text-center space-y-4 bg-gradient-to-b from-[#FFFDF7] to-[#FFF4D2]">
+          <div class="flex items-center justify-center gap-3">
+            <span class="text-5xl animate-bounce">🏆</span>
+            ${renderPochiSVG('happy', 90)}
+          </div>
+          <p class="text-sm sm:text-base font-black text-[#2D1E17] leading-relaxed">
+            🍜 ラーメン屋・🥐 パン屋・☕ 珈琲屋さん<br>
+            すべてのお店を5日間守り抜いたぞ！<br>
+            キミは<span class="text-[#E63946]">『伝説の商店街グループ会長』</span>だ！
+          </p>
+          <button onclick="closeAlertModal()" class="pop-btn bg-[#FFD166] text-[#2D1E17] py-3.5 w-full text-base">
+            🎉 やったー！決算を見る
+          </button>
+        </div>
+      `);
+    }
+
+    function confirmGoTitle() {
+      Sound.tap();
+      openAlertModal(`
+        <div class="bg-[#FFB703] text-[#2D1E17] px-5 py-3.5 border-b-[3px] border-[#2D1E17] flex items-center justify-between">
+          <div class="flex items-center gap-2">
+            <span class="text-xl">🏠</span>
+            <h3 class="text-base sm:text-lg font-black">まだ営業中だワン！</h3>
+          </div>
+          <button onclick="closeAlertModal()" class="pop-btn bg-white w-8 h-8 rounded-full text-sm">✕</button>
+        </div>
+        <div class="p-5 text-center space-y-4">
+          <p class="text-sm font-bold text-[#2D1E17] leading-relaxed">
+            いまタイトルにもどると、とちゅうの記録はリセットされるよ。<br>
+            ほんとうにタイトルへもどる？
+          </p>
+          <div class="grid grid-cols-2 gap-2.5">
+            <button onclick="closeAlertModal()" class="pop-btn bg-[#4ECDC4] text-[#2D1E17] py-3 text-sm">つづける！</button>
+            <button onclick="closeAlertModal(); goTitle()" class="pop-btn bg-[#FFE5D9] text-[#2D1E17] py-3 text-sm">タイトルへ</button>
+          </div>
+        </div>
+      `);
+    }
+
     function toggleSound() {
       Sound.enabled = !Sound.enabled;
       if (Sound.enabled) Sound.tap();
@@ -2118,6 +2380,10 @@
     document.getElementById('close-howto-btn-bottom').addEventListener('click', closeHowto);
     document.getElementById('howto-modal').addEventListener('click', (e) => {
       if (e.target.id === 'howto-modal') closeHowto();
+    });
+
+    document.getElementById('alert-modal').addEventListener('click', (e) => {
+      if (e.target.id === 'alert-modal') closeAlertModal();
     });
 
     render();
