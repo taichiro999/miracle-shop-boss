@@ -349,6 +349,11 @@
     <div id="alert-modal-card" class="pop-card w-full max-w-md overflow-hidden animate-pop bg-[#FFFDF7]"></div>
   </div>
 
+  <!-- パパ専用（保護者向け）傾向分析モーダル -->
+  <div id="parent-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-3 sm:p-4 bg-black/60 backdrop-blur-[2px]">
+    <div id="parent-modal-card" class="pop-card w-full max-w-lg max-h-[88dvh] flex flex-col overflow-hidden animate-pop bg-[#FFFDF7]"></div>
+  </div>
+
   <script>
     // =========================================
     // サウンドエンジン (Web Audio API)
@@ -1108,6 +1113,8 @@
     const SAVE_SHIKUJIRI = 'miracle_boss_v3_shikujiri';
     const SAVE_CLEARED = 'miracle_boss_v3_cleared'; // 例: ['ramen:apprentice', 'ramen:pro', ...]
     const SAVE_BEST = 'miracle_boss_v3_best';
+    const SAVE_ANALYTICS = 'miracle_boss_v3_analytics';
+    const SAVE_PARENT_CFG = 'miracle_boss_v3_parent_cfg';
 
     function loadJSON(key, fallback) {
       try {
@@ -1119,6 +1126,53 @@
       try { localStorage.setItem(key, JSON.stringify(val)); } catch {}
     }
 
+    function createDefaultAnalytics() {
+      return {
+        totalPlays: 0,
+        totalClears: 0,
+        totalDaysPlayed: 0,
+        stageFails: {},     // stageKey -> 連続失敗回数
+        mistakeCounts: {},  // shikujiriId -> 累計回数
+        dayStats: {
+          totalDays: 0,
+          cheapDays: 0,
+          fairDays: 0,
+          highDays: 0,
+          overstockDays: 0,
+          soldoutDays: 0,
+          balancedStockDays: 0,
+          rainDays: 0,
+          rainAdjustedDays: 0,
+          costUpDays: 0,
+          costUpAdjustedDays: 0,
+          upgradeBuys: 0
+        },
+        recentRuns: []
+      };
+    }
+
+    function loadAnalytics() {
+      const def = createDefaultAnalytics();
+      const loaded = loadJSON(SAVE_ANALYTICS, null);
+      if (!loaded) return def;
+      return {
+        ...def,
+        ...loaded,
+        dayStats: { ...def.dayStats, ...(loaded.dayStats || {}) },
+        stageFails: { ...(loaded.stageFails || {}) },
+        mistakeCounts: { ...(loaded.mistakeCounts || {}) },
+        recentRuns: Array.isArray(loaded.recentRuns) ? loaded.recentRuns : []
+      };
+    }
+
+    function loadParentConfig() {
+      return {
+        alwaysShowHint: false,
+        forcePapaBonus: false,
+        ...loadJSON(SAVE_PARENT_CFG, {})
+      };
+    }
+
     const state = {
       screen: 'title', // 'title' | 'briefing' | 'day_plan' | 'day_result' | 'ending' | 'gameover'
       selectedRankId: 'apprentice',
@@ -1126,7 +1180,7 @@
       currentRankId: 'apprentice',
       day: 1, // 1..TOTAL_DAYS
       money: 22000,
-      targetMoney: 48000,
+      targetMoney: 65000,
       popularity: 50,
       price: 800,
       stock: 26,
@@ -1137,6 +1191,10 @@
       papaTriggered: false,
       surpriseCount: 0,
       investedToday: false,
+      consecutiveLossDays: 0,
+      lastDayIssue: null, // 'below_cost' | 'waste' | 'overprice' | 'soldout' | 'loss' | null
+      hintAppliedToday: false,
+      runMistakes: {},
       stats: {
         totalRevenue: 0,
         totalMaterialCost: 0,
@@ -1149,9 +1207,61 @@
       collectedShikujiri: loadJSON(SAVE_SHIKUJIRI, []),
       clearedStages: loadJSON(SAVE_CLEARED, []),
       bestScores: loadJSON(SAVE_BEST, {}),
+      analytics: loadAnalytics(),
+      parentConfig: loadParentConfig(),
+      parentGateChallenge: null,
       newlyUnlockedMsg: null,
       gameoverReason: ''
     };
+
+    function saveAnalytics() {
+      saveJSON(SAVE_ANALYTICS, state.analytics);
+    }
+
+    function saveParentConfig() {
+      saveJSON(SAVE_PARENT_CFG, state.parentConfig);
+    }
+
+    function getStageFailCount(shopId, rankId) {
+      return state.analytics.stageFails[stageKey(shopId, rankId)] || 0;
+    }
+
+    function recordRunEnd(outcome) {
+      const key = stageKey(state.currentShopId, state.currentRankId);
+      state.analytics.totalPlays += 1;
+      if (outcome === 'clear') {
+        state.analytics.totalClears += 1;
+        state.analytics.stageFails[key] = 0;
+      } else {
+        state.analytics.stageFails[key] = (state.analytics.stageFails[key] || 0) + 1;
+      }
+
+      // このプレイで一番多かったつまずきを特定
+      let topMistake = null;
+      let maxCnt = 0;
+      for (const [mId, cnt] of Object.entries(state.runMistakes || {})) {
+        if (cnt > maxCnt) { maxCnt = cnt; topMistake = mId; }
+      }
+
+      const now = new Date();
+      const dateStr = `${now.getMonth() + 1}/${now.getDate()} ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+      state.analytics.recentRuns.unshift({
+        date: dateStr,
+        shopId: state.currentShopId,
+        rankId: state.currentRankId,
+        outcome,
+        endMoney: state.money,
+        targetMoney: state.targetMoney,
+        daysPlayed: state.day,
+        wasteCost: state.stats.totalWasteCost,
+        upgradesBought: state.ownedUpgrades.length,
+        topMistake
+      });
+      if (state.analytics.recentRuns.length > 15) {
+        state.analytics.recentRuns = state.analytics.recentRuns.slice(0, 15);
+      }
+      saveAnalytics();
+    }
 
     function stageKey(shopId, rankId) {
       return `${shopId}:${rankId}`;
@@ -1389,6 +1499,10 @@
       state.papaTriggered = false;
       state.surpriseCount = 0;
       state.investedToday = false;
+      state.consecutiveLossDays = 0;
+      state.lastDayIssue = null;
+      state.hintAppliedToday = false;
+      state.runMistakes = {};
       state.newlyUnlockedMsg = null;
       state.gameoverReason = '';
       state.stats = {
@@ -1458,6 +1572,8 @@
       state.money -= up.cost;
       state.ownedUpgrades.push(upgradeId);
       state.investedToday = true;
+      state.analytics.dayStats.upgradeBuys += 1;
+      saveAnalytics();
       if (upgradeId === 'special_chashu') state.popularity = Math.min(100, state.popularity + 8);
       if (upgradeId === 'roaster') state.popularity = Math.min(100, state.popularity + 10);
       // 残金に合わせて仕入れ数を安全にクランプ
@@ -1465,6 +1581,44 @@
       if (state.stock > ctx.maxAffordableStock) {
         state.stock = ctx.maxAffordableStock;
       }
+      render();
+    }
+
+    // =========================================
+    // ポチ秘書のおたすけヒント計算エンジン
+    // =========================================
+    function getRecommendedPlan() {
+      const shop = getCurrentShop();
+      const ctx = getTodayContext();
+      const rawPrice = Math.round(ctx.fairPrice / shop.priceStep) * shop.priceStep;
+      const recPrice = Math.max(
+        shop.minPrice,
+        Math.min(shop.maxPrice, Math.max(ctx.unitCost + shop.priceStep * 2, rawPrice))
+      );
+
+      // おすすめ価格にしたときの予想需要を算出
+      const savedPrice = state.price;
+      state.price = recPrice;
+      const recCtx = getTodayContext();
+      state.price = savedPrice;
+
+      const recStock = Math.max(1, Math.min(recCtx.maxAffordableStock, recCtx.expectedDemand));
+
+      // 余裕があればおすすめ投資も1つ提案
+      let recUpgrade = null;
+      if (state.day <= 7) {
+        const candidates = shop.upgrades.filter(u => !state.ownedUpgrades.includes(u.id) && (state.money - u.cost) >= 9500);
+        if (candidates.length > 0) recUpgrade = candidates[0];
+      }
+      return { recPrice, recStock, recUpgrade };
+    }
+
+    function applyRecommendedPlan() {
+      const rec = getRecommendedPlan();
+      Sound.bonus ? Sound.bonus() : Sound.cash();
+      state.price = rec.recPrice;
+      state.stock = rec.recStock;
+      state.hintAppliedToday = true;
       render();
     }
 
@@ -1486,14 +1640,20 @@
       let surpriseData = null;
       const canTriggerSurprise = state.day >= 2 && state.day <= 9;
       if (canTriggerSurprise) {
-        // パパからの応援ボーナス：4〜8日目のどこかで高確率で1回発生（ピンチならさらに出やすい）
+        // パパ予約ボーナス（保護者画面からONにしていた場合、3〜4日目に確実発動！）
+        const forcePapaNow = state.parentConfig.forcePapaBonus && !state.papaTriggered && state.day >= 3;
+        // 通常ランダム：4〜8日目のどこかで発生（ピンチならさらに出やすい）
         const papaChance = (!state.papaTriggered && state.day >= 4 && state.day <= 8)
           ? (state.money < 12000 ? 0.28 : 0.13)
           : 0;
-        if (Math.random() < papaChance) {
+        if (forcePapaNow || Math.random() < papaChance) {
           surprise = SURPRISES.papa_bonus;
           state.papaTriggered = true;
           state.surpriseCount += 1;
+          if (forcePapaNow) {
+            state.parentConfig.forcePapaBonus = false;
+            saveParentConfig();
+          }
         } else if (state.surpriseCount < 3 && Math.random() < 0.22) {
           const pool = ['school_friends', 'grandma_help', 'neighbor_promo'];
           if (rank.id !== 'apprentice') pool.push('sudden_storm');
@@ -1563,9 +1723,44 @@
       state.stats.totalWaste += wasted;
       if (netProfit >= 0) state.stats.blackDays += 1;
 
+      // 連続赤字・前日ミスの記録（翌朝のヒント用）
+      if (netProfit < 0) state.consecutiveLossDays += 1;
+      else state.consecutiveLossDays = 0;
+
+      if (state.price <= ctx.unitCost) state.lastDayIssue = 'below_cost';
+      else if (ctx.priceRatio > 1.24) state.lastDayIssue = 'overprice';
+      else if (state.stock > 0 && (wasted >= 8 || wasted / state.stock >= 0.25)) state.lastDayIssue = 'waste';
+      else if (missed >= 8) state.lastDayIssue = 'soldout';
+      else if (netProfit < 0) state.lastDayIssue = 'loss';
+      else state.lastDayIssue = null;
+
+      // パパ分析用の日次行動ログを記録
+      const ds = state.analytics.dayStats;
+      state.analytics.totalDaysPlayed += 1;
+      ds.totalDays += 1;
+      if (ctx.priceRatio < 0.88) ds.cheapDays += 1;
+      else if (ctx.priceRatio <= 1.12) ds.fairDays += 1;
+      else ds.highDays += 1;
+
+      if (state.stock > 0 && (wasted >= 8 || wasted / state.stock >= 0.22)) ds.overstockDays += 1;
+      else if (missed >= 8) ds.soldoutDays += 1;
+      else ds.balancedStockDays += 1;
+
+      if (ctx.weather.id === 'rain') {
+        ds.rainDays += 1;
+        if (wasted <= 5) ds.rainAdjustedDays += 1;
+      }
+      const hasCostUp = ctx.costParts.some(p => p.delta > 0);
+      if (hasCostUp) {
+        ds.costUpDays += 1;
+        if (netProfit >= 0) ds.costUpAdjustedDays += 1;
+      }
+
       // リアルしくじり判定！
       const newShikujiris = [];
       const checkShikujiri = (id) => {
+        state.analytics.mistakeCounts[id] = (state.analytics.mistakeCounts[id] || 0) + 1;
+        state.runMistakes[id] = (state.runMistakes[id] || 0) + 1;
         if (unlockShikujiri(id)) newShikujiris.push(SHIKUJIRI_MASTER[id]);
       };
 
@@ -1581,6 +1776,7 @@
       if (state.investedToday && ctx.maxAffordableStock < 12) checkShikujiri('invest_broke');
       if (state.money <= 0) checkShikujiri('bankrupt_money');
       if (state.popularity <= 0) checkShikujiri('bankrupt_pop');
+      saveAnalytics();
 
       // お客さんのリアルな声
       const voices = [];
@@ -1659,6 +1855,7 @@
       Sound.tap();
       if (state.money <= 0) {
         state.gameoverReason = 'お店の資金が0円以下になってしまった…（資金ショートで閉店！）';
+        recordRunEnd('gameover');
         state.screen = 'gameover';
         Sound.fail();
         render();
@@ -1667,6 +1864,7 @@
       }
       if (state.popularity <= 0) {
         state.gameoverReason = '人気が0になって、お客さんがだれも来なくなってしまった…';
+        recordRunEnd('gameover');
         state.screen = 'gameover';
         Sound.fail();
         render();
@@ -1684,8 +1882,10 @@
         }
         if (cleared) {
           state.newlyUnlockedMsg = markStageCleared(state.currentShopId, state.currentRankId);
+          recordRunEnd('clear');
           Sound.clear();
         } else {
+          recordRunEnd('miss');
           Sound.fail();
         }
         state.screen = 'ending';
@@ -1696,6 +1896,7 @@
 
       state.day += 1;
       state.investedToday = false;
+      state.hintAppliedToday = false;
       state.showUpgradesPanel = false;
       // 翌日の仕入れ数を所持金内にクランプ
       const ctx = getTodayContext();
@@ -1907,6 +2108,12 @@
               </div>
             </div>
           </div>
+
+          <div class="mt-3 text-center">
+            <button onclick="openParentGate()" class="text-[11px] font-bold text-[#6B5446]/80 hover:text-[#2D1E17] underline underline-offset-2 px-3 py-1">
+              👨‍💼 保護者の方へ（けいえい傾向レポート）
+            </button>
+          </div>
         </main>
       `;
     }
@@ -2054,6 +2261,58 @@
               </div>
             </div>
           </section>
+
+          <!-- 1.5. ポチ秘書のおたすけヒント（何回か失敗・連続赤字・前日ミス・パパ設定ONのとき表示！） -->
+          ${(() => {
+            const stageFails = getStageFailCount(shop.id, rank.id);
+            const showHint = state.parentConfig.alwaysShowHint
+              || stageFails >= 1
+              || state.consecutiveLossDays >= 1
+              || state.lastDayIssue !== null;
+            if (!showHint) return '';
+
+            const rec = getRecommendedPlan();
+            const showAutoBtn = state.parentConfig.alwaysShowHint
+              || stageFails >= 2
+              || state.consecutiveLossDays >= 2;
+
+            let reasonLead = 'むずかしくても大丈夫！いっしょにコツをつかもうワン！';
+            if (state.lastDayIssue === 'below_cost') {
+              reasonLead = 'きのうは「原価われ」で赤字だったワン！ねだんを原価より高くしよう！';
+            } else if (state.lastDayIssue === 'overprice') {
+              reasonLead = 'きのうはねだんが高くてお客さんが帰っちゃったワン！「ちょうどいい！」が出るねだんにしよう！';
+            } else if (state.lastDayIssue === 'waste') {
+              reasonLead = 'きのうは売れ残りが多かったワン！天気と「よそう来客」を見て、つくる数を合わせよう！';
+            } else if (state.lastDayIssue === 'soldout') {
+              reasonLead = 'きのうは売り切れもったいなかったワン！今日は予想にあわせてしっかり作ろう！';
+            } else if (state.consecutiveLossDays >= 2) {
+              reasonLead = '赤字がつづいてピンチだワン…でもここから逆転できるよ！下の数字を参考にしてみてね！';
+            } else if (stageFails >= 2) {
+              reasonLead = `このお店で ${stageFails}回 ちょうせん中！ポチ秘書の「おすすめ作戦」もつかえるよ！`;
+            }
+
+            return `
+              <section class="pop-card-sm p-3.5 bg-[#E0F2FE] border-[#0284C7] space-y-2.5 animate-pop">
+                <div class="flex items-center justify-between gap-2">
+                  <span class="text-xs font-black text-[#0369A1]">💡 ポチ秘書のおたすけヒント</span>
+                  ${stageFails >= 1 ? `<span class="text-[10px] font-black px-2 py-0.5 rounded-full bg-white border border-[#0284C7] text-[#0369A1]">おうえん発動中！</span>` : ''}
+                </div>
+                <p class="text-xs sm:text-sm font-bold leading-snug text-[#1E293B]">${reasonLead}</p>
+                <div class="bg-white border-2 border-[#0284C7] rounded-xl p-2.5 text-xs font-bold space-y-1">
+                  <div>✅ きょうのおすすめねだん：<span class="font-black text-[#0369A1] text-sm">${rec.recPrice.toLocaleString()}円</span> くらい</div>
+                  <div>✅ きょうのおすすめ仕入れ：<span class="font-black text-[#0369A1] text-sm">${rec.recStock}${shop.unit}</span> くらい</div>
+                  ${rec.recUpgrade ? `<div>⚡ 余裕があれば「<span class="font-black text-[#B54708]">${rec.recUpgrade.icon} ${rec.recUpgrade.name}</span>（${rec.recUpgrade.cost.toLocaleString()}円）」を買うと後半すごくラクになるよ！</div>` : ''}
+                </div>
+                ${showAutoBtn ? `
+                  <div class="flex items-center justify-between gap-2 flex-wrap">
+                    <button onclick="applyRecommendedPlan()" class="pop-btn bg-[#FFD166] text-[#2D1E17] text-xs sm:text-sm px-4 py-2 gap-1.5 flex-1">
+                      <span>✨</span><span>${state.hintAppliedToday ? 'おすすめをセットしたよ！（自分で変えてもOK）' : 'おすすめ数字をセットする！'}</span>
+                    </button>
+                  </div>
+                ` : ''}
+              </section>
+            `;
+          })()}
 
           <!-- 2. 社長の作戦コントロール（ねだん＆つくる数） -->
           <section class="pop-card p-3.5 sm:p-4 bg-[#FFFDF7] space-y-4">
@@ -2531,6 +2790,329 @@
       modal.classList.remove('flex');
     }
 
+    // =========================================
+    // パパ専用（保護者向け）大人チェック＆傾向分析レポート
+    // =========================================
+    function openParentGate() {
+      Sound.tap();
+      const a = 13 + Math.floor(Math.random() * 7); // 13..19
+      const b = 6 + Math.floor(Math.random() * 4);  // 6..9
+      state.parentGateChallenge = { a, b, answer: a * b, error: '' };
+      renderParentGate();
+      const modal = document.getElementById('parent-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      setTimeout(() => {
+        const inp = document.getElementById('parent-gate-input');
+        if (inp) inp.focus();
+      }, 60);
+    }
+
+    function renderParentGate() {
+      const ch = state.parentGateChallenge;
+      const card = document.getElementById('parent-modal-card');
+      card.innerHTML = `
+        <div class="flex items-center justify-between px-5 py-3.5 bg-[#264653] text-white border-b-[3px] border-[#2D1E17]">
+          <div class="flex items-center gap-2">
+            <span class="text-xl">👨‍💼</span>
+            <h2 class="text-base sm:text-lg font-black">保護者の方へ（おとなチェック）</h2>
+          </div>
+          <button onclick="closeParentModal()" class="pop-btn bg-white text-[#2D1E17] w-9 h-9 rounded-full text-base" aria-label="閉じる">✕</button>
+        </div>
+        <div class="p-5 space-y-4 text-center bg-[#FFFDF7]">
+          <p class="text-xs sm:text-sm font-bold text-[#5C4738] leading-relaxed">
+            お子さまのプレイ傾向レポートとサポート設定を開きます。<br>
+            確認のため、下の計算のこたえを入力してください。
+          </p>
+          <div class="pop-card-sm p-4 bg-[#FFF8E7]">
+            <div class="text-2xl font-black tracking-wider mb-3">${ch.a} × ${ch.b} ＝ ？</div>
+            <input id="parent-gate-input" type="number" inputmode="numeric" placeholder="こたえを数字で入力"
+              class="w-full text-center text-xl font-black px-3 py-2.5 rounded-xl border-2 border-[#2D1E17] bg-white focus:outline-none focus:ring-2 focus:ring-[#264653]"
+              onkeydown="if(event.key==='Enter') verifyParentGate()" />
+            ${ch.error ? `<div class="text-xs font-black text-[#E63946] mt-2">${ch.error}</div>` : ''}
+          </div>
+          <div class="flex gap-2">
+            <button onclick="closeParentModal()" class="pop-btn bg-white text-[#2D1E17] px-4 py-3 text-sm">キャンセル</button>
+            <button onclick="verifyParentGate()" class="pop-btn bg-[#264653] text-white flex-1 py-3 text-sm">レポートをひらく</button>
+          </div>
+        </div>
+      `;
+    }
+
+    function verifyParentGate() {
+      const inp = document.getElementById('parent-gate-input');
+      const val = inp ? Number(inp.value) : NaN;
+      if (val === state.parentGateChallenge.answer) {
+        Sound.cash();
+        renderParentReport();
+      } else {
+        Sound.fail();
+        state.parentGateChallenge.error = '計算がちがうようです。もう一度お試しください。';
+        renderParentGate();
+      }
+    }
+
+    function closeParentModal() {
+      Sound.tap();
+      const modal = document.getElementById('parent-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function toggleParentHint() {
+      Sound.tap();
+      state.parentConfig.alwaysShowHint = !state.parentConfig.alwaysShowHint;
+      saveParentConfig();
+      renderParentReport();
+    }
+
+    function toggleForcePapaBonus() {
+      Sound.tap();
+      state.parentConfig.forcePapaBonus = !state.parentConfig.forcePapaBonus;
+      saveParentConfig();
+      renderParentReport();
+    }
+
+    function resetParentAnalytics() {
+      if (!confirm('傾向分析のプレイ履歴だけをリセットしますか？（クリア済みの王冠や図鑑はそのまま残ります）')) return;
+      Sound.tap();
+      state.analytics = createDefaultAnalytics();
+      saveAnalytics();
+      renderParentReport();
+    }
+
+    function buildParentInsights() {
+      const a = state.analytics;
+      const ds = a.dayStats;
+      const dTotal = Math.max(1, ds.totalDays);
+
+      // 価格傾向
+      let priceType = 'まだデータ収集中';
+      let priceNote = '数日ぶん遊ぶと傾向が見えてきます。';
+      if (ds.totalDays >= 3) {
+        const cheapR = ds.cheapDays / dTotal;
+        const highR = ds.highDays / dTotal;
+        if (cheapR >= 0.4) {
+          priceType = 'やさしめ安売りタイプ';
+          priceNote = 'お客さん思いで安めに設定しがち。固定費を返すために「少し値上げしても大丈夫」と気づくと一気に伸びます。';
+        } else if (highR >= 0.35) {
+          priceType = '強気の高値チャレンジタイプ';
+          priceNote = '利益をしっかり狙う姿勢◎！ただ高すぎると客離れするので「ちょうどいい！」表示を目安にすると安定します。';
+        } else {
+          priceType = 'バランス重視の適正価格タイプ';
+          priceNote = '原価とお客さんの納得感のバランス感覚がとても良いです！';
+        }
+      }
+
+      // 仕入れ傾向
+      let stockType = 'まだデータ収集中';
+      let stockNote = '数日ぶん遊ぶと傾向が見えてきます。';
+      if (ds.totalDays >= 3) {
+        const overR = ds.overstockDays / dTotal;
+        const soldR = ds.soldoutDays / dTotal;
+        if (overR >= 0.32) {
+          stockType = '強気の多め仕入れタイプ（廃棄ロス注意）';
+          stockNote = '「たくさん売りたい！」と多めに仕入れる傾向。雨の日に仕入れを減らすコツをつかむと赤字が激減します。';
+        } else if (soldR >= 0.32) {
+          stockType = '慎重・安全運転タイプ（売り切れ惜しい）';
+          stockNote = 'ムダを出さない慎重派！お祭りやテレビ取材などチャンスの日だけ思い切って増やすと大黒字になります。';
+        } else {
+          stockType = '読みが鋭いぴったり仕入れタイプ';
+          stockNote = '天気や来客予想を見て、ムダなく仕入れるのがとても上手です！';
+        }
+      }
+
+      // 投資傾向
+      const avgUpgrades = a.totalPlays > 0 ? (ds.upgradeBuys / a.totalPlays) : 0;
+      let investNote = ds.totalDays < 3
+        ? 'データ収集中です。'
+        : avgUpgrades < 1.0
+          ? '「お店パワーアップ（投資）」をまだあまり使っていないようです。前半で省エネや人気アップに投資する楽しさを伝えると突破しやすくなります。'
+          : '投資をしっかり活用できています！資金を残しつつ投資する感覚が育っています。';
+
+      // よくつまずくポイントTOP3
+      const topMistakes = Object.entries(a.mistakeCounts)
+        .filter(([, cnt]) => cnt > 0)
+        .sort((x, y) => y[1] - x[1])
+        .slice(0, 3)
+        .map(([id, cnt]) => ({ item: SHIKUJIRI_MASTER[id], count: cnt }))
+        .filter(x => x.item);
+
+      // パパへの声かけヒント（傾向に合わせて自動生成）
+      const talkTips = [];
+      if (ds.overstockDays > ds.soldoutDays && ds.overstockDays >= 2) {
+        talkTips.push('🥐 パン屋さんやスーパーに行ったら「雨の日はお客さん少ないから、お店の人って作る数を減らしてるんだって！」と話すと、ゲームと現実がつながります。');
+      }
+      if ((a.mistakeCounts.fixed_cost_loss || 0) >= 1 || ds.cheapDays >= 3) {
+        talkTips.push('🍜 ラーメン屋さんで「スープずっと火にかけてるね、家賃とガス代を払うために何杯くらい売らないといけないんだろうね？」と聞いてみると固定費が腑に落ちます。');
+      }
+      if ((a.mistakeCounts.yen_shock || 0) >= 1 || (ds.costUpDays > 0 && ds.costUpAdjustedDays / ds.costUpDays < 0.6)) {
+        talkTips.push('💴 ニュースで「円安」や「物価高」が出たら「ゲームの小麦や珈琲豆と同じだね！今度カフェ行ったら豆がどこの国から来てるか見てみようか」と繋げると効果的です。');
+      }
+      if (avgUpgrades < 1.0 && a.totalPlays >= 1) {
+        talkTips.push('⚡ 「お店パワーアップって最初はお金が減るけど、毎日ガス代が安くなる『投資』なんだよ」と教えてあげると、イライラせずクリアに近づきます。');
+      }
+      if (talkTips.length === 0) {
+        talkTips.push('☕ 実際のお店に行ったとき「この1杯の原価っていくらくらいだと思う？」とクイズ形式で話すと、ゲームでの学びがグッと定着します！');
+      }
+
+      const rainRate = ds.rainDays > 0 ? `${Math.round((ds.rainAdjustedDays / ds.rainDays) * 100)}%（${ds.rainAdjustedDays}/${ds.rainDays}日）` : 'まだ雨の日なし';
+      const costUpRate = ds.costUpDays > 0 ? `${Math.round((ds.costUpAdjustedDays / ds.costUpDays) * 100)}%（${ds.costUpAdjustedDays}/${ds.costUpDays}日）` : 'まだ値上がり日なし';
+
+      return { priceType, priceNote, stockType, stockNote, investNote, topMistakes, talkTips, rainRate, costUpRate };
+    }
+
+    function renderParentReport() {
+      const a = state.analytics;
+      const cfg = state.parentConfig;
+      const ins = buildParentInsights();
+      const card = document.getElementById('parent-modal-card');
+
+      card.innerHTML = `
+        <div class="flex items-center justify-between px-5 py-3.5 bg-[#264653] text-white border-b-[3px] border-[#2D1E17] shrink-0">
+          <div class="flex items-center gap-2">
+            <span class="text-xl">📊</span>
+            <h2 class="text-base sm:text-lg font-black">パパ専用：けいえい傾向レポート</h2>
+          </div>
+          <button onclick="closeParentModal()" class="pop-btn bg-white text-[#2D1E17] w-9 h-9 rounded-full text-base" aria-label="閉じる">✕</button>
+        </div>
+
+        <div class="p-4 overflow-y-auto space-y-3.5 flex-1 text-left bg-[#FFFDF7]">
+          <!-- 総合サマリー -->
+          <div class="grid grid-cols-4 gap-2 text-center">
+            <div class="pop-card-sm p-2 bg-white">
+              <div class="text-[10px] font-black text-[#6B5446]">プレイ回数</div>
+              <div class="text-lg font-black tabular-nums">${a.totalPlays}</div>
+            </div>
+            <div class="pop-card-sm p-2 bg-[#E8F8F0]">
+              <div class="text-[10px] font-black text-[#1B7A43]">クリア回数</div>
+              <div class="text-lg font-black tabular-nums text-[#1B7A43]">${a.totalClears}</div>
+            </div>
+            <div class="pop-card-sm p-2 bg-white">
+              <div class="text-[10px] font-black text-[#6B5446]">累計営業日</div>
+              <div class="text-lg font-black tabular-nums">${a.totalDaysPlayed}日</div>
+            </div>
+            <div class="pop-card-sm p-2 bg-[#FFF4D2]">
+              <div class="text-[10px] font-black text-[#B54708]">獲得王冠</div>
+              <div class="text-lg font-black tabular-nums text-[#B54708]">${state.clearedStages.length}/9</div>
+            </div>
+          </div>
+
+          <!-- パパのこっそりサポート設定 -->
+          <div class="pop-card-sm p-3.5 bg-[#F0F9FF] border-[#0284C7] space-y-2.5">
+            <div class="text-xs font-black text-[#0369A1]">⚙️ パパのこっそりサポート設定</div>
+            <div class="flex items-center justify-between gap-3 bg-white border-2 border-[#2D1E17] rounded-xl p-2.5">
+              <div class="text-xs font-bold leading-snug">
+                <div class="font-black">💡 おたすけヒントを毎回表示する</div>
+                <div class="text-[11px] text-[#6B5446]">ONにすると最初からおすすめ数字＆セットボタンが出ます</div>
+              </div>
+              <button onclick="toggleParentHint()" class="pop-btn px-3 py-1.5 text-xs shrink-0 ${cfg.alwaysShowHint ? 'bg-[#52B788] text-white' : 'bg-[#E5E7EB] text-[#2D1E17]'}">
+                ${cfg.alwaysShowHint ? 'ON' : 'OFF'}
+              </button>
+            </div>
+            <div class="flex items-center justify-between gap-3 bg-white border-2 border-[#2D1E17] rounded-xl p-2.5">
+              <div class="text-xs font-bold leading-snug">
+                <div class="font-black">🎁 次のプレイで「パパ応援ボーナス」を必ず出す</div>
+                <div class="text-[11px] text-[#6B5446]">ONにすると次の挑戦の3日目に確定発生（1回出ると自動でOFF）</div>
+              </div>
+              <button onclick="toggleForcePapaBonus()" class="pop-btn px-3 py-1.5 text-xs shrink-0 ${cfg.forcePapaBonus ? 'bg-[#F77F00] text-white' : 'bg-[#E5E7EB] text-[#2D1E17]'}">
+                ${cfg.forcePapaBonus ? '予約中✨' : 'OFF'}
+              </button>
+            </div>
+          </div>
+
+          <!-- 経営タイプ・傾向診断 -->
+          <div class="pop-card-sm p-3.5 bg-white space-y-2.5">
+            <div class="text-xs font-black text-[#264653]">🧠 お子さまの経営スタイル傾向</div>
+            <div class="text-xs font-bold space-y-2">
+              <div class="bg-[#FFF8E7] rounded-xl p-2.5 border border-[#2D1E17]/20">
+                <div class="font-black text-[#B54708]">💰 ねだん設定：${ins.priceType}</div>
+                <div class="text-[#5C4738] mt-0.5 leading-snug">${ins.priceNote}</div>
+              </div>
+              <div class="bg-[#FFF8E7] rounded-xl p-2.5 border border-[#2D1E17]/20">
+                <div class="font-black text-[#1B7A43]">📦 仕入れのクセ：${ins.stockType}</div>
+                <div class="text-[#5C4738] mt-0.5 leading-snug">${ins.stockNote}</div>
+              </div>
+              <div class="bg-[#FFF8E7] rounded-xl p-2.5 border border-[#2D1E17]/20">
+                <div class="font-black text-[#264653]">⚡ 設備投資の活用</div>
+                <div class="text-[#5C4738] mt-0.5 leading-snug">${ins.investNote}</div>
+              </div>
+              <div class="grid grid-cols-2 gap-2 pt-0.5">
+                <div class="bg-[#F8FAFC] rounded-xl p-2 border border-[#2D1E17]/20">
+                  <div class="text-[10px] font-black text-[#6B5446]">☔ 雨の日の調整上手率</div>
+                  <div class="text-xs font-black mt-0.5">${ins.rainRate}</div>
+                </div>
+                <div class="bg-[#F8FAFC] rounded-xl p-2 border border-[#2D1E17]/20">
+                  <div class="text-[10px] font-black text-[#6B5446]">📈 原価アップ日の黒字率</div>
+                  <div class="text-xs font-black mt-0.5">${ins.costUpRate}</div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- よくつまずいているポイント TOP3 -->
+          <div class="pop-card-sm p-3.5 bg-white space-y-2">
+            <div class="text-xs font-black text-[#E63946]">⚠️ よくつまずいているポイント TOP3</div>
+            ${ins.topMistakes.length === 0
+              ? `<p class="text-xs font-bold text-[#6B5446]">まだつまずきデータがありません。何度か遊ぶと自動で集計されます。</p>`
+              : ins.topMistakes.map((m, idx) => `
+                  <div class="flex items-center justify-between gap-2 bg-[#FFF0F0] rounded-xl px-3 py-2 border border-[#E63946]/30 text-xs font-bold">
+                    <span>${idx + 1}. ${m.item.icon} ${m.item.title}</span>
+                    <span class="font-black text-[#E63946] shrink-0">${m.count}回</span>
+                  </div>
+                `).join('')}
+          </div>
+
+          <!-- パパへの声かけヒント -->
+          <div class="pop-card-sm p-3.5 bg-[#FFF4D2] space-y-2">
+            <div class="text-xs font-black text-[#B54708]">💬 おうち・お店での声かけヒント</div>
+            ${ins.talkTips.map(t => `<p class="text-xs font-bold leading-relaxed text-[#2D1E17]">${t}</p>`).join('')}
+          </div>
+
+          <!-- 最近のプレイ履歴 -->
+          <div class="pop-card-sm p-3.5 bg-white space-y-2">
+            <div class="flex items-center justify-between">
+              <div class="text-xs font-black text-[#6B5446]">📅 最近のプレイ履歴（直近10件）</div>
+              <button onclick="resetParentAnalytics()" class="text-[10px] font-bold text-[#E63946] underline">ログをリセット</button>
+            </div>
+            ${a.recentRuns.length === 0
+              ? `<p class="text-xs font-bold text-[#6B5446]">まだ完了したプレイがありません。</p>`
+              : `<div class="space-y-1.5">
+                  ${a.recentRuns.slice(0, 10).map(r => {
+                    const s = SHOPS[r.shopId];
+                    const rk = RANKS[r.rankId];
+                    const badge = r.outcome === 'clear'
+                      ? '<span class="px-1.5 py-0.5 rounded bg-[#52B788] text-white text-[10px] font-black">クリア</span>'
+                      : r.outcome === 'miss'
+                        ? '<span class="px-1.5 py-0.5 rounded bg-[#FFB703] text-[#2D1E17] text-[10px] font-black">あと一歩</span>'
+                        : '<span class="px-1.5 py-0.5 rounded bg-[#E63946] text-white text-[10px] font-black">閉店</span>';
+                    const mTitle = r.topMistake && SHIKUJIRI_MASTER[r.topMistake] ? SHIKUJIRI_MASTER[r.topMistake].title : '大きなミスなし';
+                    return `
+                      <div class="bg-[#FFFDF7] border border-[#2D1E17]/20 rounded-xl p-2 text-[11px] font-bold flex items-center justify-between gap-2">
+                        <div class="min-w-0">
+                          <div class="flex items-center gap-1.5 flex-wrap">
+                            <span class="text-[#6B5446]">${r.date}</span>
+                            <span>${s ? s.emoji : ''}${s ? s.shortName : r.shopId}</span>
+                            <span class="text-[10px] text-[#6B5446]">(${rk ? rk.name : r.rankId})</span>
+                            ${badge}
+                          </div>
+                          <div class="text-[10px] text-[#6B5446] mt-0.5 truncate">
+                            資金 ${r.endMoney.toLocaleString()}円 / 廃棄ロス ${r.wasteCost.toLocaleString()}円 / 投資${r.upgradesBought}個 / 主な課題：${mTitle}
+                          </div>
+                        </div>
+                      </div>
+                    `;
+                  }).join('')}
+                </div>`}
+          </div>
+        </div>
+
+        <div class="p-3 bg-[#FFF8E7] border-t-2 border-[#2D1E17] flex justify-end shrink-0">
+          <button onclick="closeParentModal()" class="pop-btn bg-[#4ECDC4] text-[#2D1E17] px-6 py-2 text-sm">とじる</button>
+        </div>
+      `;
+    }
+
     function toggleSound() {
       Sound.enabled = !Sound.enabled;
       if (Sound.enabled) Sound.tap();
@@ -2560,6 +3142,7 @@
     document.getElementById('howto-modal').addEventListener('click', e => { if (e.target.id === 'howto-modal') closeHowto(); });
 
     document.getElementById('alert-modal').addEventListener('click', e => { if (e.target.id === 'alert-modal') closeAlertModal(); });
+    document.getElementById('parent-modal').addEventListener('click', e => { if (e.target.id === 'parent-modal') closeParentModal(); });
 
     render();
   </script>
