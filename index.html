@@ -1169,6 +1169,8 @@
       return {
         alwaysShowHint: false,
         forcePapaBonus: false,
+        reportWebhookUrl: '',
+        lastSyncStatus: '',
         ...loadJSON(SAVE_PARENT_CFG, {})
       };
     }
@@ -1226,6 +1228,69 @@
       return state.analytics.stageFails[stageKey(shopId, rankId)] || 0;
     }
 
+    function syncReportToCloud(eventType, runEntry = null) {
+      const url = (state.parentConfig.reportWebhookUrl || '').trim();
+      if (!url || typeof fetch !== 'function') return Promise.resolve(false);
+
+      const ins = buildParentInsights();
+      const a = state.analytics;
+      const now = new Date();
+      const timestamp = now.toISOString();
+      const shop = runEntry && SHOPS[runEntry.shopId] ? SHOPS[runEntry.shopId] : null;
+      const rank = runEntry && RANKS[runEntry.rankId] ? RANKS[runEntry.rankId] : null;
+      const topMistakeTitle = runEntry && runEntry.topMistake && SHIKUJIRI_MASTER[runEntry.topMistake]
+        ? SHIKUJIRI_MASTER[runEntry.topMistake].title
+        : '大きなミスなし';
+
+      const payload = {
+        eventType, // 'run_end' | 'manual_report'
+        timestamp,
+        run: runEntry ? {
+          date: runEntry.date,
+          shopName: shop ? shop.name : runEntry.shopId,
+          rankName: rank ? rank.name : runEntry.rankId,
+          outcome: runEntry.outcome === 'clear' ? 'クリア' : runEntry.outcome === 'miss' ? 'あと一歩' : '閉店',
+          endMoney: runEntry.endMoney,
+          targetMoney: runEntry.targetMoney,
+          daysPlayed: runEntry.daysPlayed,
+          wasteCost: runEntry.wasteCost,
+          upgradesBought: runEntry.upgradesBought,
+          topMistake: topMistakeTitle
+        } : null,
+        summary: {
+          totalPlays: a.totalPlays,
+          totalClears: a.totalClears,
+          totalDaysPlayed: a.totalDaysPlayed,
+          crowns: state.clearedStages.length,
+          priceType: ins.priceType,
+          priceNote: ins.priceNote,
+          stockType: ins.stockType,
+          stockNote: ins.stockNote,
+          investNote: ins.investNote,
+          rainRate: ins.rainRate,
+          costUpRate: ins.costUpRate,
+          topMistakes: ins.topMistakes.map(m => `${m.item.title}(${m.count}回)`),
+          talkTips: ins.talkTips
+        }
+      };
+
+      return fetch(url, {
+        method: 'POST',
+        mode: 'no-cors',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify(payload)
+      }).then(() => {
+        const label = `${now.getMonth() + 1}/${now.getDate()} ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+        state.parentConfig.lastSyncStatus = `送信完了 (${label})`;
+        saveParentConfig();
+        return true;
+      }).catch(() => {
+        state.parentConfig.lastSyncStatus = '送信失敗（通信環境またはURLを確認してください）';
+        saveParentConfig();
+        return false;
+      });
+    }
+
     function recordRunEnd(outcome) {
       const key = stageKey(state.currentShopId, state.currentRankId);
       state.analytics.totalPlays += 1;
@@ -1245,7 +1310,7 @@
 
       const now = new Date();
       const dateStr = `${now.getMonth() + 1}/${now.getDate()} ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
-      state.analytics.recentRuns.unshift({
+      const runEntry = {
         date: dateStr,
         shopId: state.currentShopId,
         rankId: state.currentRankId,
@@ -1256,11 +1321,13 @@
         wasteCost: state.stats.totalWasteCost,
         upgradesBought: state.ownedUpgrades.length,
         topMistake
-      });
+      };
+      state.analytics.recentRuns.unshift(runEntry);
       if (state.analytics.recentRuns.length > 15) {
         state.analytics.recentRuns = state.analytics.recentRuns.slice(0, 15);
       }
       saveAnalytics();
+      syncReportToCloud('run_end', runEntry);
     }
 
     function stageKey(shopId, rankId) {
@@ -2881,6 +2948,38 @@
       renderParentReport();
     }
 
+    function saveReportWebhookUrl() {
+      const inp = document.getElementById('parent-webhook-input');
+      const val = inp ? inp.value.trim() : '';
+      Sound.cash();
+      state.parentConfig.reportWebhookUrl = val;
+      state.parentConfig.lastSyncStatus = val ? 'URLを保存しました（テスト送信で確認できます）' : '連携URLを解除しました';
+      saveParentConfig();
+      renderParentReport();
+    }
+
+    function sendManualReportNow() {
+      const inp = document.getElementById('parent-webhook-input');
+      if (inp && inp.value.trim() !== state.parentConfig.reportWebhookUrl) {
+        state.parentConfig.reportWebhookUrl = inp.value.trim();
+        saveParentConfig();
+      }
+      if (!state.parentConfig.reportWebhookUrl) {
+        Sound.fail();
+        state.parentConfig.lastSyncStatus = '先にGoogle Apps ScriptのウェブアプリURLを入力して保存してください';
+        saveParentConfig();
+        renderParentReport();
+        return;
+      }
+      Sound.tap();
+      state.parentConfig.lastSyncStatus = '送信中…';
+      renderParentReport();
+      syncReportToCloud('manual_report', state.analytics.recentRuns[0] || null).then(() => {
+        Sound.cash();
+        renderParentReport();
+      });
+    }
+
     function buildParentInsights() {
       const a = state.analytics;
       const ds = a.dayStats;
@@ -3019,6 +3118,30 @@
                 ${cfg.forcePapaBonus ? '予約中✨' : 'OFF'}
               </button>
             </div>
+          </div>
+
+          <!-- Googleスプレッドシート＆ご夫婦メール自動連携 -->
+          <div class="pop-card-sm p-3.5 bg-[#E8F8F0] border-[#1B7A43] space-y-2.5">
+            <div class="flex items-center justify-between gap-2">
+              <div class="text-xs font-black text-[#1B7A43]">☁️ スプレッドシート保存＆ご夫婦メール連携</div>
+              <span class="text-[10px] font-black px-2 py-0.5 rounded-full border border-[#1B7A43] ${cfg.reportWebhookUrl ? 'bg-[#52B788] text-white' : 'bg-white text-[#6B5446]'}">
+                ${cfg.reportWebhookUrl ? '連携ON' : '未設定'}
+              </span>
+            </div>
+            <p class="text-[11px] font-bold text-[#2D1E17] leading-snug">
+              Google Apps Script のウェブアプリURLを貼っておくと、お子さまが遊び終わるたびに自動でスプレッドシートへ記録＆ご夫婦へメールレポートが届きます。
+            </p>
+            <input id="parent-webhook-input" type="url" value="${(cfg.reportWebhookUrl || '').replace(/"/g, '&quot;')}"
+              placeholder="https://script.google.com/macros/s/.../exec"
+              style="user-select:text;-webkit-user-select:text;"
+              class="w-full text-xs font-bold px-3 py-2 rounded-xl border-2 border-[#2D1E17] bg-white focus:outline-none focus:ring-2 focus:ring-[#1B7A43]" />
+            <div class="flex gap-2">
+              <button onclick="saveReportWebhookUrl()" class="pop-btn bg-[#52B788] text-white px-4 py-2 text-xs">URLを保存</button>
+              <button onclick="sendManualReportNow()" class="pop-btn bg-[#FFD166] text-[#2D1E17] px-3 py-2 text-xs flex-1 gap-1">
+                <span>📤</span><span>今すぐシート保存＆テスト送信</span>
+              </button>
+            </div>
+            ${cfg.lastSyncStatus ? `<div class="text-[11px] font-black text-[#1B7A43]">📡 状態：${cfg.lastSyncStatus}</div>` : ''}
           </div>
 
           <!-- 経営タイプ・傾向診断 -->
