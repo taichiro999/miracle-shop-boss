@@ -354,6 +354,11 @@
     <div id="parent-modal-card" class="pop-card w-full max-w-lg max-h-[88dvh] flex flex-col overflow-hidden animate-pop bg-[#FFFDF7]"></div>
   </div>
 
+  <!-- 画面いっぱい「社長のことばガイド」フルスクリーンモーダル -->
+  <div id="glossary-modal" class="fixed inset-0 z-50 hidden flex-col bg-[#FFF8E7] overflow-y-auto">
+    <div id="glossary-modal-inner" class="safe-shell max-w-2xl w-full mx-auto min-h-[100dvh] flex flex-col justify-between py-4"></div>
+  </div>
+
   <script>
     // =========================================
     // サウンドエンジン (Web Audio API)
@@ -1652,7 +1657,11 @@
       window.scrollTo({ top: 0, behavior: 'smooth' });
     }
 
-    function beginDayOne() {
+    function beginDayOne(forceStart = false) {
+      if (!forceStart && !hasSeenGlossary()) {
+        openGlossary(true);
+        return;
+      }
       Sound.news();
       state.screen = 'day_plan';
       if (getStageFailCount(state.currentShopId, state.currentRankId) >= 2 || state.parentConfig.alwaysShowHint) {
@@ -2143,6 +2152,9 @@
               <span>${shop ? shop.shortName : '小さな社長'}</span>
             </button>
             <div class="flex items-center gap-1.5">
+              <button onclick="openGlossary(false)" class="pop-btn bg-[#FFE5EC] text-[#2D1E17] px-2.5 py-1.5 text-xs gap-1" title="社長のことばガイド">
+                <span>📚</span><span>ことば</span>
+              </button>
               <button onclick="openHowto()" class="pop-btn bg-[#4ECDC4] text-[#2D1E17] px-2.5 py-1.5 text-xs gap-1" title="あそびかた">
                 <span>❓</span><span class="hidden sm:inline">ルール</span>
               </button>
@@ -3395,6 +3407,253 @@
 
         <div class="p-3 bg-[#FFF8E7] border-t-2 border-[#2D1E17] flex justify-end shrink-0">
           <button onclick="closeParentModal()" class="pop-btn bg-[#4ECDC4] text-[#2D1E17] px-6 py-2 text-sm">とじる</button>
+        </div>
+      `;
+    }
+
+    // =========================================
+    // 画面いっぱい「社長のことばガイド」（10歳前後向け・音声付き）
+    // =========================================
+    const SAVE_GLOSSARY_SEEN = 'miracle_boss_v3_glossary_seen';
+    const GLOSSARY_SLIDES = [
+      {
+        badge: 'ことば 1 / 5',
+        icon: '📦',
+        word: '原価',
+        ruby: 'げんか',
+        color: '#E63946',
+        bg: '#FFE5E8',
+        oneLine: '商品1つを作るための「材料のお金」のこと！',
+        diagramHtml: `
+          <div class="text-xs font-black text-[#6B5446] mb-2">たとえば 🍜 ラーメン1杯なら…</div>
+          <div class="flex items-center justify-center gap-1.5 sm:gap-2 flex-wrap text-sm sm:text-base font-black">
+            <span class="bg-white border-2 border-[#2D1E17] rounded-xl px-2.5 py-1.5">麺 120円</span>
+            <span>＋</span>
+            <span class="bg-white border-2 border-[#2D1E17] rounded-xl px-2.5 py-1.5">スープ 100円</span>
+            <span>＋</span>
+            <span class="bg-white border-2 border-[#2D1E17] rounded-xl px-2.5 py-1.5">具 130円</span>
+          </div>
+          <div class="text-2xl sm:text-3xl font-black text-[#E63946] mt-3">＝ 原価 350円！</div>
+        `,
+        pochi: '原価より安いねだんで売ると、売れば売るほどお金が減っちゃうワン！かならず「ねだん ＞ 原価」にしよう！',
+        voice: 'ひとつめの言葉は、げんか！しょうひんをひとつ作るための、材料のお金のことだよ。ラーメンいっぱいなら、めん・スープ・ぐざいをあわせて350えん。これより安く売ると、売るほどそんしちゃうから気をつけてね！'
+      },
+      {
+        badge: 'ことば 2 / 5',
+        icon: '💰',
+        word: '粗利',
+        ruby: 'あらり',
+        color: '#1B7A43',
+        bg: '#E8F8F0',
+        oneLine: '売ったねだんから「原価」を引いた、1つあたりのもうけ！',
+        diagramHtml: `
+          <div class="text-xs font-black text-[#6B5446] mb-2">たとえば 850円でラーメンを売ったら…</div>
+          <div class="flex items-center justify-center gap-2 flex-wrap text-base sm:text-lg font-black">
+            <span class="bg-white border-2 border-[#2D1E17] rounded-xl px-3 py-2">売値 850円</span>
+            <span class="text-xl">−</span>
+            <span class="bg-[#FFE5E8] border-2 border-[#2D1E17] rounded-xl px-3 py-2 text-[#E63946]">原価 350円</span>
+          </div>
+          <div class="text-2xl sm:text-3xl font-black text-[#1B7A43] mt-3">＝ もうけ（粗利）500円！</div>
+        `,
+        pochi: 'この「500円」がお店のもうけのもとだワン！でも、これが全部おこづかいになるわけじゃないんだ…つぎのページを見てね！',
+        voice: 'ふたつめの言葉は、あらり！売ったねだんから、げんかを引いた、ひとつあたりのもうけのことだよ。850えんで売って、げんかが350えんなら、もうけは500えん！このもうけをたくさん集めるのが社長のしごとだよ！'
+      },
+      {
+        badge: 'ことば 3 / 5',
+        icon: '🏠',
+        word: '固定費',
+        ruby: 'こていひ',
+        color: '#B54708',
+        bg: '#FFF4D2',
+        oneLine: 'お客さんが0人でも、毎日かならずかかるお金！',
+        diagramHtml: `
+          <div class="grid grid-cols-3 gap-2 text-xs sm:text-sm font-black">
+            <div class="bg-white border-2 border-[#2D1E17] rounded-xl p-2.5">
+              <div class="text-2xl mb-1">🏢</div>おみせの家賃
+            </div>
+            <div class="bg-white border-2 border-[#2D1E17] rounded-xl p-2.5">
+              <div class="text-2xl mb-1">🔥</div>ガス・電気代
+            </div>
+            <div class="bg-white border-2 border-[#2D1E17] rounded-xl p-2.5">
+              <div class="text-2xl mb-1">🧑‍🍳</div>お給料
+            </div>
+          </div>
+          <div class="text-sm sm:text-base font-black text-[#B54708] mt-3">「もうけ（粗利）」が「固定費」より多ければ黒字！</div>
+        `,
+        pochi: 'お店をひらいているだけで毎日お金が減るワン！だから、固定費を返せるだけしっかり売って、もうけを残すのが大事だよ！',
+        voice: 'みっつめの言葉は、こていひ！おみせの家賃や、ガス代、電気代、お給料など、お客さんがゼロ人でも毎日かならずかかるお金のことだよ。あらりの合計が、こていひより多ければ黒字になるよ！'
+      },
+      {
+        badge: 'ことば 4 / 5',
+        icon: '🗑️',
+        word: '廃棄ロス',
+        ruby: 'はいきロス',
+        color: '#D62828',
+        bg: '#FFF0F0',
+        oneLine: 'つくりすぎて売れ残ってしまった、もったいない損のこと！',
+        diagramHtml: `
+          <div class="flex items-center justify-center gap-3 text-sm sm:text-base font-black flex-wrap">
+            <div class="bg-white border-2 border-[#2D1E17] rounded-xl px-3 py-2">☔ 雨の日にお客さんが少ない</div>
+            <div class="text-xl">→</div>
+            <div class="bg-[#FFE5E8] border-2 border-[#2D1E17] rounded-xl px-3 py-2 text-[#D62828]">たくさん余って大赤字！</div>
+          </div>
+          <div class="text-xs sm:text-sm font-bold text-[#5C4738] mt-3">材料代は先に払っているから、売れ残るとお金だけ減っちゃう！</div>
+        `,
+        pochi: '天気予報と「よそう来客」を見て、雨の日はつくる数をへらすのが名社長のワザだワン！',
+        voice: 'よっつめの言葉は、はいきロス！つくりすぎて売れ残ってしまった、もったいない損のことだよ。材料代は先に払っているから、雨の日につくりすぎると大赤字になっちゃう！天気予報を見て数を調整しようね！'
+      },
+      {
+        badge: 'ことば 5 / 5',
+        icon: '🌍',
+        word: '円安 ＆ 投資',
+        ruby: 'えんやす ＆ とうし',
+        color: '#0369A1',
+        bg: '#E0F2FE',
+        oneLine: 'ニュースで材料が高くなること＆お店を強くする作戦！',
+        diagramHtml: `
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-left text-xs sm:text-sm font-bold">
+            <div class="bg-white border-2 border-[#2D1E17] rounded-xl p-3">
+              <div class="font-black text-[#E63946] text-sm mb-1">💴 円安（えんやす）</div>
+              外国から買う小麦や珈琲豆が高くなること！ニュースが出たら原価をチェックしよう！
+            </div>
+            <div class="bg-white border-2 border-[#2D1E17] rounded-xl p-3">
+              <div class="font-black text-[#1B7A43] text-sm mb-1">⚡ 投資（とうし）</div>
+              先にお金を使って「省エネ機器」や「人気メニュー」を手に入れ、あとでもっともうける作戦！
+            </div>
+          </div>
+        `,
+        pochi: 'これでキミも立派な社長の仲間入りだワン！わからなくなったら、いつでも上の「📚 ことば」ボタンから見返せるからね！',
+        voice: 'さいごの言葉は、えんやすと、とうし！外国から買う小麦やコーヒー豆が高くなるのが、えんやす。先にお金を使って、省エネ機器や人気メニューでお店を強くするのが、とうしだよ！さあ、社長にチャレンジしよう！'
+      }
+    ];
+
+    let glossaryState = { index: 0, startAfterClose: false };
+
+    function hasSeenGlossary() {
+      try { return localStorage.getItem(SAVE_GLOSSARY_SEEN) === '1'; } catch { return false; }
+    }
+    function markGlossarySeen() {
+      try { localStorage.setItem(SAVE_GLOSSARY_SEEN, '1'); } catch {}
+    }
+
+    function openGlossary(startAfterClose = false) {
+      Voice.stop();
+      Sound.tap();
+      glossaryState = { index: 0, startAfterClose };
+      renderGlossarySlide();
+      const modal = document.getElementById('glossary-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      modal.scrollTop = 0;
+    }
+
+    function speakCurrentGlossary() {
+      const slide = GLOSSARY_SLIDES[glossaryState.index];
+      if (slide) Voice.speak(slide.voice);
+    }
+
+    function nextGlossarySlide() {
+      Voice.stop();
+      Sound.tap();
+      if (glossaryState.index + 1 >= GLOSSARY_SLIDES.length) {
+        closeGlossary(true);
+      } else {
+        glossaryState.index += 1;
+        renderGlossarySlide();
+        document.getElementById('glossary-modal').scrollTop = 0;
+      }
+    }
+
+    function prevGlossarySlide() {
+      Voice.stop();
+      Sound.tap();
+      if (glossaryState.index > 0) {
+        glossaryState.index -= 1;
+        renderGlossarySlide();
+        document.getElementById('glossary-modal').scrollTop = 0;
+      }
+    }
+
+    function closeGlossary(completed = false) {
+      Voice.stop();
+      Sound.tap();
+      if (completed || glossaryState.startAfterClose) {
+        markGlossarySeen();
+      }
+      const modal = document.getElementById('glossary-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+      if (glossaryState.startAfterClose) {
+        glossaryState.startAfterClose = false;
+        beginDayOne(true);
+      }
+    }
+
+    function renderGlossarySlide() {
+      const idx = glossaryState.index;
+      const slide = GLOSSARY_SLIDES[idx];
+      const isFirst = idx === 0;
+      const isLast = idx === GLOSSARY_SLIDES.length - 1;
+      const inner = document.getElementById('glossary-modal-inner');
+
+      inner.innerHTML = `
+        <!-- 上部バー -->
+        <div class="flex items-center justify-between gap-2 mb-3">
+          <div class="inline-flex items-center gap-1.5 bg-[#FFD166] border-2 border-[#2D1E17] rounded-full px-3.5 py-1 text-xs font-black">
+            <span>📚</span><span>社長のことばガイド（${slide.badge}）</span>
+          </div>
+          <button onclick="closeGlossary(false)" class="pop-btn bg-white text-[#6B5446] text-xs px-3 py-1.5">
+            ${glossaryState.startAfterClose ? 'スキップしてはじめる ✕' : 'とじる ✕'}
+          </button>
+        </div>
+
+        <!-- メインの大きな図解カード -->
+        <div class="pop-card flex-1 flex flex-col justify-between overflow-hidden animate-pop bg-[#FFFDF7] my-auto">
+          <div class="px-5 py-5 sm:py-6 border-b-[3px] border-[#2D1E17] text-center" style="background:${slide.bg};">
+            <div class="text-5xl sm:text-6xl mb-2">${slide.icon}</div>
+            <div class="text-xs sm:text-sm font-black tracking-widest" style="color:${slide.color};">${slide.ruby}</div>
+            <h2 class="text-3xl sm:text-4xl font-black tracking-tight mt-0.5">${slide.word}</h2>
+            <p class="text-sm sm:text-lg font-black text-[#2D1E17] mt-2 leading-snug">${slide.oneLine}</p>
+          </div>
+
+          <div class="p-4 sm:p-6 space-y-4 flex-1 flex flex-col justify-center">
+            <!-- 図解ボックス -->
+            <div class="pop-card-sm p-4 sm:p-5 bg-[#FFF8E7] text-center">
+              ${slide.diagramHtml}
+            </div>
+
+            <!-- ポチ秘書の解説＆音声ボタン -->
+            <div class="flex items-start gap-3 bg-white border-2 border-[#2D1E17] rounded-2xl p-3.5">
+              ${renderPochiSVG('happy', 62)}
+              <div class="flex-1 space-y-2">
+                <div class="text-xs sm:text-sm font-bold leading-relaxed">
+                  <span class="text-[#E76F51] font-black">ポチ秘書：</span>${slide.pochi}
+                </div>
+                <button onclick="speakCurrentGlossary()" class="pop-btn bg-[#E0F2FE] text-[#0369A1] text-xs px-3.5 py-1.5 gap-1.5">
+                  <span>🔊</span><span>ポチの声できく</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 下部ナビゲーション -->
+        <div class="mt-4 space-y-3">
+          <div class="flex items-center justify-center gap-2">
+            ${GLOSSARY_SLIDES.map((_, i) => `
+              <span class="h-3 rounded-full border-2 border-[#2D1E17] transition-all ${i === idx ? 'w-8 bg-[#FF595E]' : 'w-3 bg-white'}"></span>
+            `).join('')}
+          </div>
+          <div class="flex items-center gap-2.5">
+            ${!isFirst
+              ? `<button onclick="prevGlossarySlide()" class="pop-btn bg-white text-[#2D1E17] px-5 py-3.5 text-sm sm:text-base">⬅️ もどる</button>`
+              : ''}
+            <button onclick="nextGlossarySlide()" class="pop-btn ${isLast ? 'bg-[#52B788] text-white' : 'bg-[#FFD166] text-[#2D1E17]'} text-base sm:text-lg py-3.5 flex-1 gap-2">
+              ${isLast
+                ? (glossaryState.startAfterClose ? '<span>🚀</span><span>わかった！お店をスタート！</span>' : '<span>✨</span><span>ぜんぶわかった！とじる</span>')
+                : '<span>つぎのことばへ！</span><span>➡️</span>'}
+            </button>
+          </div>
         </div>
       `;
     }
