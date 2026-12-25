@@ -414,6 +414,35 @@
     };
 
     // =========================================
+    // ポチ秘書の音声サポート (Web Speech API / iPad Safari対応)
+    // =========================================
+    const Voice = {
+      isSupported() {
+        return typeof window !== 'undefined' && 'speechSynthesis' in window && typeof SpeechSynthesisUtterance !== 'undefined';
+      },
+      stop() {
+        if (this.isSupported()) {
+          try { window.speechSynthesis.cancel(); } catch {}
+        }
+      },
+      speak(text) {
+        if (!Sound.enabled || !text || !this.isSupported()) return;
+        try {
+          window.speechSynthesis.cancel();
+          const uttr = new SpeechSynthesisUtterance(text);
+          uttr.lang = 'ja-JP';
+          uttr.rate = 1.02;
+          uttr.pitch = 1.12;
+          uttr.volume = 1.0;
+          const voices = window.speechSynthesis.getVoices ? window.speechSynthesis.getVoices() : [];
+          const jpVoice = voices.find(v => v.lang && v.lang.toLowerCase().startsWith('ja'));
+          if (jpVoice) uttr.voice = jpVoice;
+          window.speechSynthesis.speak(uttr);
+        } catch {}
+      }
+    };
+
+    // =========================================
     // 難易度（社長ランク）マスター
     // =========================================
     const RANKS = {
@@ -421,7 +450,7 @@
         id: 'apprentice',
         name: 'みならい社長',
         badge: '🥉',
-        subtitle: 'まずはここから！ポチ秘書のヒントがくわしい',
+        subtitle: 'まずはここから！ポチ秘書のヒント＆予想マーク付き',
         color: '#52B788',
         bg: '#E8F8F0',
         startMoneyMod: 0,
@@ -429,7 +458,8 @@
         newsImpactMult: 1.0,
         forecastMargin: 3, // 来客予想の幅 (±3)
         targetMult: 1.0,
-        showBreakEven: true
+        showBreakEven: true,
+        showProfitMood: true
       },
       pro: {
         id: 'pro',
@@ -442,8 +472,9 @@
         fixedCostMult: 1.2,
         newsImpactMult: 1.25,
         forecastMargin: 6,
-        targetMult: 1.28,
-        showBreakEven: true
+        targetMult: 1.45,
+        showBreakEven: true,
+        showProfitMood: false
       },
       legend: {
         id: 'legend',
@@ -456,8 +487,9 @@
         fixedCostMult: 1.38,
         newsImpactMult: 1.45,
         forecastMargin: 10,
-        targetMult: 1.55,
-        showBreakEven: false
+        targetMult: 1.75,
+        showBreakEven: false,
+        showProfitMood: false
       }
     };
     const RANK_ORDER = ['apprentice', 'pro', 'legend'];
@@ -547,7 +579,7 @@
         accentBg: '#FFE3DC',
         badgeBg: '#E63946',
         startMoney: 22000,
-        targetMoney: 65000,
+        targetMoney: 52000,
         baseFixedCost: 7500,
         fixedCostLabel: '家賃＋スープ煮込みガス代',
         baseDemand: 28,
@@ -670,7 +702,7 @@
         accentBg: '#FFF1D0',
         badgeBg: '#F77F00',
         startMoney: 22000,
-        targetMoney: 55000,
+        targetMoney: 45000,
         baseFixedCost: 5000,
         fixedCostLabel: '家賃＋大型電気オーブン代',
         baseDemand: 62,
@@ -793,7 +825,7 @@
         accentBg: '#EDE0D4',
         badgeBg: '#6F4E37',
         startMoney: 24000,
-        targetMoney: 70000,
+        targetMoney: 58000,
         baseFixedCost: 10500,
         fixedCostLabel: '駅前家賃＋スタッフ人件費＋空調',
         baseDemand: 36,
@@ -1194,6 +1226,9 @@
       surpriseCount: 0,
       investedToday: false,
       consecutiveLossDays: 0,
+      mistakeStreak: 0,
+      dayRetriesLeft: 2,
+      dayStartSnapshot: null,
       lastDayIssue: null, // 'below_cost' | 'waste' | 'overprice' | 'soldout' | 'loss' | null
       hintAppliedToday: false,
       runMistakes: {},
@@ -1526,11 +1561,32 @@
       const breakEvenUnits = unitProfit > 0 ? Math.ceil(fixedCost / unitProfit) : null;
       const maxAffordableStock = Math.min(shop.maxStock, Math.floor(state.money / unitCost));
 
+      // かんたん予想マーク（みならい社長向けリアルタイム目安）
+      const estSold = Math.min(state.stock, expectedDemand);
+      const estimatedProfit = estSold * state.price - stockCost - fixedCost;
+      let profitMood = { emoji: '😊', label: 'バッチリ！黒字になりそう！', sub: 'このままオープンしてもよさそうだよ！', bg: '#E8F8F0', color: '#1B7A43', border: '#52B788' };
+      if (state.price <= unitCost) {
+        profitMood = { emoji: '😱', label: 'げんかわれ！売るほど赤字！', sub: `ねだんを原価（${unitCost}円）より高くしよう！`, bg: '#FEE2E2', color: '#991B1B', border: '#E63946' };
+      } else if (state.stock === 0) {
+        profitMood = { emoji: '😰', label: '0個だと家賃だけ減っちゃう！', sub: 'つくる数（仕入れ）を増やそう！', bg: '#FFE5E8', color: '#E63946', border: '#E63946' };
+      } else if (estimatedProfit >= 3000) {
+        profitMood = { emoji: '😄', label: '大チャンス！しっかり黒字になりそう！', sub: 'いいバランスだよ！このままオープンしてみよう！', bg: '#E8F8F0', color: '#1B7A43', border: '#52B788' };
+      } else if (estimatedProfit >= 0) {
+        profitMood = { emoji: '🙂', label: 'よさそう！黒字になりそうだよ', sub: 'うまくいけばプラスになる予想だよ！', bg: '#E8F8F0', color: '#1B7A43', border: '#52B788' };
+      } else if (estimatedProfit >= -1800) {
+        const tip = state.stock > expectedDemand + 4 ? 'つくる数をすこし減らしてみよう！' : priceRatio > 1.18 ? 'ねだんが高すぎるかも！少し下げてみよう！' : 'ねだんを少し上げるか、仕入れを調整してみよう！';
+        profitMood = { emoji: '😐', label: 'ちょっとギリギリ…赤字かも？', sub: tip, bg: '#FEF3C7', color: '#B45309', border: '#F59E0B' };
+      } else {
+        const tip = state.stock > expectedDemand + 4 ? '仕入れが多すぎるかも！予想来客に合わせて減らそう！' : priceRatio > 1.2 ? 'ねだんが高くてお客さんが来ないかも！少し下げよう！' : 'ねだんが安すぎるかも！もうけが出るように上げてみよう！';
+        profitMood = { emoji: '😰', label: '赤字になりそう！見直してみよう', sub: tip, bg: '#FFE5E8', color: '#D62828', border: '#E63946' };
+      }
+
       return {
         weather, news, costParts, unitCost, fixedCost,
         fairPrice, priceRatio, priceFeeling,
         expectedDemand, forecastMin, forecastMax,
-        unitProfit, stockCost, breakEvenUnits, maxAffordableStock
+        unitProfit, stockCost, breakEvenUnits, maxAffordableStock,
+        estimatedProfit, profitMood
       };
     }
 
@@ -1567,6 +1623,9 @@
       state.surpriseCount = 0;
       state.investedToday = false;
       state.consecutiveLossDays = 0;
+      state.mistakeStreak = 0;
+      state.dayRetriesLeft = 2;
+      state.dayStartSnapshot = null;
       state.lastDayIssue = null;
       state.hintAppliedToday = false;
       state.runMistakes = {};
@@ -1583,7 +1642,12 @@
       };
       applyBodyTheme(shopId);
       state.screen = skipBriefing ? 'day_plan' : 'briefing';
-      if (skipBriefing) Sound.news();
+      if (skipBriefing) {
+        Sound.news();
+        if (getStageFailCount(shopId, rankId) >= 2 || state.parentConfig.alwaysShowHint) {
+          speakPochiSupport();
+        }
+      }
       render();
       window.scrollTo({ top: 0, behavior: 'smooth' });
     }
@@ -1591,6 +1655,9 @@
     function beginDayOne() {
       Sound.news();
       state.screen = 'day_plan';
+      if (getStageFailCount(state.currentShopId, state.currentRankId) >= 2 || state.parentConfig.alwaysShowHint) {
+        speakPochiSupport();
+      }
       render();
       window.scrollTo({ top: 0, behavior: 'smooth' });
     }
@@ -1652,7 +1719,7 @@
     }
 
     // =========================================
-    // ポチ秘書のおたすけヒント計算エンジン
+    // ポチ秘書のおたすけヒント＆音声サポートエンジン
     // =========================================
     function getRecommendedPlan() {
       const shop = getCurrentShop();
@@ -1680,22 +1747,86 @@
       return { recPrice, recStock, recUpgrade };
     }
 
+    function buildPochiVoiceScript() {
+      const shop = getCurrentShop();
+      if (!shop) return '';
+      const rec = getRecommendedPlan();
+      const unitRead = shop.unit === '杯' ? 'ぱい' : 'こ';
+      let intro = 'だいじょうぶだよ、しゃちょう！いっしょにコツをつかもうね。';
+      if (state.lastDayIssue === 'below_cost') {
+        intro = 'だいじょうぶだよ、しゃちょう！きのうは、げんかより安く売っちゃったね。';
+      } else if (state.lastDayIssue === 'overprice') {
+        intro = 'だいじょうぶだよ、しゃちょう！きのうは、ねだんが少し高かったみたい。';
+      } else if (state.lastDayIssue === 'waste') {
+        intro = 'だいじょうぶだよ、しゃちょう！きのうは、売れ残りがちょっと多かったね。';
+      } else if (state.lastDayIssue === 'soldout') {
+        intro = 'おしいね、しゃちょう！きのうは人気すぎて、売り切れちゃったよ。';
+      } else if (state.consecutiveLossDays >= 2) {
+        intro = 'あせらなくてだいじょうぶだよ、しゃちょう！ここからぎゃくてんできるよ！';
+      }
+      const main = `きょうは、ねだんを${rec.recPrice}えん、つくる数を${rec.recStock}${unitRead}くらいにしてみよう！`;
+      const extra = rec.recUpgrade
+        ? `おみせパワーアップの、${rec.recUpgrade.name}を買うのもおすすめだよ！`
+        : 'したの、きいろいボタンをおせば、ボクがセットしてあげるよ！';
+      return `${intro}${main}${extra}`;
+    }
+
+    function speakPochiSupport(customText = null) {
+      const text = customText || buildPochiVoiceScript();
+      Voice.speak(text);
+    }
+
     function applyRecommendedPlan() {
       const rec = getRecommendedPlan();
-      Sound.bonus ? Sound.bonus() : Sound.cash();
+      Sound.cash();
       state.price = rec.recPrice;
       state.stock = rec.recStock;
       state.hintAppliedToday = true;
+      Voice.speak('おすすめをセットしたよ！そのままオープンしても、少し変えてもオーケーだよ！');
       render();
+    }
+
+    function retryCurrentDay() {
+      if (state.dayRetriesLeft <= 0 || !state.dayStartSnapshot) return;
+      Sound.tap();
+      const snap = state.dayStartSnapshot;
+      state.money = snap.money;
+      state.popularity = snap.popularity;
+      state.stats = { ...snap.stats };
+      state.consecutiveLossDays = snap.consecutiveLossDays;
+      state.mistakeStreak = Math.max(2, snap.mistakeStreak + 1); // やり直し時は音声ヒントが出やすい状態に
+      state.papaTriggered = snap.papaTriggered;
+      state.surpriseCount = snap.surpriseCount;
+      state.dayRetriesLeft -= 1;
+      state.hintAppliedToday = false;
+      state.screen = 'day_plan';
+      const rec = getRecommendedPlan();
+      const shop = getCurrentShop();
+      const unitRead = shop.unit === '杯' ? 'ぱい' : 'こ';
+      Voice.speak(`よし、きょうをもういちどやりなおそう！ねだんを${rec.recPrice}えん、つくる数を${rec.recStock}${unitRead}くらいにしてみるのがおすすめだよ！`);
+      render();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
     }
 
     // =========================================
     // 1日の営業を実行＆決算！
     // =========================================
     function openShopForDay() {
+      Voice.stop();
       const shop = getCurrentShop();
       const rank = getCurrentRank();
       const ctx = getTodayContext();
+
+      // 「きょうだけやりなおす」用に営業前の状態を保存
+      state.dayStartSnapshot = {
+        money: state.money,
+        popularity: state.popularity,
+        stats: { ...state.stats },
+        consecutiveLossDays: state.consecutiveLossDays,
+        mistakeStreak: state.mistakeStreak,
+        papaTriggered: state.papaTriggered,
+        surpriseCount: state.surpriseCount
+      };
 
       // 念のため所持金チェック
       if (state.stock > ctx.maxAffordableStock) {
@@ -1800,6 +1931,9 @@
       else if (missed >= 8) state.lastDayIssue = 'soldout';
       else if (netProfit < 0) state.lastDayIssue = 'loss';
       else state.lastDayIssue = null;
+
+      if (netProfit < 0 || state.lastDayIssue !== null) state.mistakeStreak += 1;
+      else state.mistakeStreak = 0;
 
       // パパ分析用の日次行動ログを記録
       const ds = state.analytics.dayStats;
@@ -1972,11 +2106,17 @@
       }
       state.screen = 'day_plan';
       Sound.news();
+      // 2回連続ミス／2回連続赤字／ステージ2回以上失敗／パパ設定ONのとき、ポチ秘書が音声でやさしくサポート！
+      const stageFails = getStageFailCount(state.currentShopId, state.currentRankId);
+      if (state.mistakeStreak >= 2 || state.consecutiveLossDays >= 2 || stageFails >= 2 || state.parentConfig.alwaysShowHint) {
+        speakPochiSupport();
+      }
       render();
       window.scrollTo({ top: 0, behavior: 'smooth' });
     }
 
     function goTitle() {
+      Voice.stop();
       Sound.tap();
       state.screen = 'title';
       state.currentShopId = null;
@@ -2335,13 +2475,13 @@
             const showHint = state.parentConfig.alwaysShowHint
               || stageFails >= 1
               || state.consecutiveLossDays >= 1
+              || state.mistakeStreak >= 1
               || state.lastDayIssue !== null;
             if (!showHint) return '';
 
             const rec = getRecommendedPlan();
-            const showAutoBtn = state.parentConfig.alwaysShowHint
-              || stageFails >= 2
-              || state.consecutiveLossDays >= 2;
+            const voiceActive = state.mistakeStreak >= 2 || state.consecutiveLossDays >= 2 || stageFails >= 2 || state.parentConfig.alwaysShowHint;
+            const showAutoBtn = voiceActive;
 
             let reasonLead = 'むずかしくても大丈夫！いっしょにコツをつかもうワン！';
             if (state.lastDayIssue === 'below_cost') {
@@ -2352,17 +2492,22 @@
               reasonLead = 'きのうは売れ残りが多かったワン！天気と「よそう来客」を見て、つくる数を合わせよう！';
             } else if (state.lastDayIssue === 'soldout') {
               reasonLead = 'きのうは売り切れもったいなかったワン！今日は予想にあわせてしっかり作ろう！';
-            } else if (state.consecutiveLossDays >= 2) {
-              reasonLead = '赤字がつづいてピンチだワン…でもここから逆転できるよ！下の数字を参考にしてみてね！';
+            } else if (state.consecutiveLossDays >= 2 || state.mistakeStreak >= 2) {
+              reasonLead = 'あせらなくて大丈夫だワン！ここから逆転できるよ！下の数字を参考にしてみてね！';
             } else if (stageFails >= 2) {
               reasonLead = `このお店で ${stageFails}回 ちょうせん中！ポチ秘書の「おすすめ作戦」もつかえるよ！`;
             }
 
             return `
               <section class="pop-card-sm p-3.5 bg-[#E0F2FE] border-[#0284C7] space-y-2.5 animate-pop">
-                <div class="flex items-center justify-between gap-2">
+                <div class="flex items-center justify-between gap-2 flex-wrap">
                   <span class="text-xs font-black text-[#0369A1]">💡 ポチ秘書のおたすけヒント</span>
-                  ${stageFails >= 1 ? `<span class="text-[10px] font-black px-2 py-0.5 rounded-full bg-white border border-[#0284C7] text-[#0369A1]">おうえん発動中！</span>` : ''}
+                  <div class="flex items-center gap-1.5">
+                    ${voiceActive ? `<span class="text-[10px] font-black px-2 py-0.5 rounded-full bg-[#FFD166] border border-[#2D1E17] text-[#2D1E17]">🔊 音声サポート中</span>` : ''}
+                    <button onclick="speakPochiSupport()" class="pop-btn bg-white text-[#0369A1] text-[11px] px-2.5 py-1 gap-1">
+                      <span>🔊</span><span>声できく</span>
+                    </button>
+                  </div>
                 </div>
                 <p class="text-xs sm:text-sm font-bold leading-snug text-[#1E293B]">${reasonLead}</p>
                 <div class="bg-white border-2 border-[#0284C7] rounded-xl p-2.5 text-xs font-bold space-y-1">
@@ -2434,6 +2579,18 @@
               </div>
               <input type="range" class="pop-slider" min="0" max="${ctx.maxAffordableStock}" step="1" value="${state.stock}"
                 oninput="setStockDirect(this.value)" />
+
+              ${rank.showProfitMood ? `
+                <!-- かんたん予想マーク（みならい社長向け） -->
+                <div class="rounded-2xl p-2.5 border-2 flex items-center gap-2.5"
+                  style="background:${ctx.profitMood.bg}; border-color:${ctx.profitMood.border}; color:${ctx.profitMood.color};">
+                  <span class="text-3xl leading-none shrink-0">${ctx.profitMood.emoji}</span>
+                  <div class="text-xs leading-snug">
+                    <div class="font-black">${ctx.profitMood.label}</div>
+                    <div class="font-bold opacity-90 mt-0.5">${ctx.profitMood.sub}</div>
+                  </div>
+                </div>
+              ` : ''}
 
               <!-- 損益分岐点の目安（みならい・プロで表示） -->
               <div class="bg-[#2D1E17] text-[#FFFDF7] rounded-2xl p-2.5 text-xs font-bold flex items-center justify-between gap-2 flex-wrap">
@@ -2625,6 +2782,12 @@
                   <span class="text-[#E76F51] font-black">ポチ秘書：</span>${res.pochiAdvice}
                 </div>
               </div>
+
+              ${(!isBlack || willGameOver) && state.dayRetriesLeft > 0 && state.dayStartSnapshot ? `
+                <button onclick="retryCurrentDay()" class="pop-btn bg-[#4ECDC4] text-[#2D1E17] text-sm sm:text-base py-3 w-full gap-2">
+                  <span>⏪</span><span>きょうをもう1回やりなおす！（あと ${state.dayRetriesLeft} 回）</span>
+                </button>
+              ` : ''}
 
               <button onclick="nextDay()" class="pop-btn ${willGameOver ? 'bg-[#FF595E]' : 'bg-[#FFD166]'} ${willGameOver ? 'text-white' : 'text-[#2D1E17]'} text-base sm:text-lg py-3.5 w-full gap-2">
                 ${willGameOver
@@ -3239,6 +3402,7 @@
     function toggleSound() {
       Sound.enabled = !Sound.enabled;
       if (Sound.enabled) Sound.tap();
+      else Voice.stop();
       render();
     }
 
